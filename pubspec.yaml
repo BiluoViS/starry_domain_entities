@@ -1,0 +1,20 @@
+name: starry_domain_entities
+description: >-
+  Pure Dart domain entities extracted from Starry.
+  Host-agnostic: no Flutter, no Riverpod, no I/O, no DB.
+  Holds preset/resource entities, character/worldbook drafts,
+  asset projections and publishable-asset models. Depends only on
+  starry_prompt_compiler for the already-extracted Character/Worldbook types.
+version: 0.1.0-dev
+publish_to: none
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  starry_prompt_compiler:
+    path: ../Starry-Prompt-Compiler
+
+dev_dependencies:
+  lints: ^5.1.1
+  test: ^1.25.0

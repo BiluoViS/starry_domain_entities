@@ -1,0 +1,504 @@
+sealed class AssetOverviewProjection {
+  const AssetOverviewProjection();
+}
+
+final class CharacterAssetOverviewProjection extends AssetOverviewProjection {
+  const CharacterAssetOverviewProjection({
+    required this.basic,
+    required this.identity,
+    required this.behavior,
+    required this.media,
+    required this.advanced,
+    this.safety = const CharacterOverviewSafety(nsfwLevel: 0),
+  });
+
+  final CharacterOverviewBasic basic;
+  final CharacterOverviewIdentity identity;
+  final CharacterOverviewBehavior behavior;
+  final CharacterOverviewMedia media;
+  final CharacterOverviewAdvanced advanced;
+  final CharacterOverviewSafety safety;
+}
+
+final class CharacterOverviewBasic {
+  const CharacterOverviewBasic({required this.name, required this.nickname});
+
+  final String name;
+  final String nickname;
+}
+
+final class CharacterOverviewIdentity {
+  const CharacterOverviewIdentity({
+    required this.tags,
+    required this.description,
+    required this.personality,
+    required this.scenario,
+  });
+
+  final List<String> tags;
+  final String description;
+  final String personality;
+  final String scenario;
+}
+
+final class CharacterOverviewBehavior {
+  const CharacterOverviewBehavior({
+    required this.firstMessage,
+    required this.alternateGreetings,
+    required this.exampleMessages,
+  });
+
+  final String firstMessage;
+  final List<String> alternateGreetings;
+  final String exampleMessages;
+}
+
+final class CharacterOverviewMedia {
+  const CharacterOverviewMedia({
+    required this.avatarUrl,
+    required this.coverUrl,
+    required this.illustrationUrl,
+    required this.backgroundUrl,
+  });
+
+  final String? avatarUrl;
+  final String? coverUrl;
+  final String? illustrationUrl;
+  final String? backgroundUrl;
+}
+
+final class CharacterOverviewAdvanced {
+  const CharacterOverviewAdvanced({
+    required this.systemPrompt,
+    required this.postHistoryInstructions,
+    required this.depthPrompt,
+    required this.groupChatTalkativeness,
+  });
+
+  final String systemPrompt;
+  final String postHistoryInstructions;
+  final String depthPrompt;
+  final double? groupChatTalkativeness;
+}
+
+final class CharacterOverviewSafety {
+  const CharacterOverviewSafety({required int nsfwLevel})
+    : _nsfwLevel = nsfwLevel;
+
+  final int _nsfwLevel;
+
+  int get nsfwLevel {
+    if (_nsfwLevel < 0) {
+      throw ArgumentError.value(
+        _nsfwLevel,
+        'nsfwLevel',
+        'Character NSFW level must be non-negative.',
+      );
+    }
+    return _nsfwLevel;
+  }
+}
+
+final class WorldbookAssetOverviewProjection extends AssetOverviewProjection {
+  WorldbookAssetOverviewProjection({
+    required this.basic,
+    required this.scan,
+    required this.relation,
+    required this.entries,
+  }) {
+    _validateScan(scan);
+    _validateEntries(entries);
+  }
+
+  final WorldbookOverviewBasic basic;
+  final WorldbookOverviewScan scan;
+  final WorldbookOverviewRelation relation;
+  final List<WorldbookOverviewEntry> entries;
+
+  static void _validateScan(WorldbookOverviewScan scan) {
+    if (scan.depth < 0) {
+      throw ArgumentError.value(
+        scan.depth,
+        'scan.depth',
+        'Worldbook scan depth must be non-negative.',
+      );
+    }
+    final maxRecursionDepth = scan.maxRecursionDepth;
+    if (maxRecursionDepth != null && maxRecursionDepth < 0) {
+      throw ArgumentError.value(
+        maxRecursionDepth,
+        'scan.maxRecursionDepth',
+        'Worldbook max recursion depth must be non-negative.',
+      );
+    }
+  }
+
+  static void _validateEntries(List<WorldbookOverviewEntry> entries) {
+    final seenUids = <String>{};
+    for (final entry in entries) {
+      if (entry.uid.trim().isEmpty) {
+        throw ArgumentError.value(
+          entry.uid,
+          'entries.uid',
+          'Worldbook entry uid must be non-empty.',
+        );
+      }
+      if (!seenUids.add(entry.uid)) {
+        throw ArgumentError.value(
+          entry.uid,
+          'entries.uid',
+          'Worldbook entry uid must be unique.',
+        );
+      }
+      if (entry.activation.probability < 0 ||
+          entry.activation.probability > 100) {
+        throw ArgumentError.value(
+          entry.activation.probability,
+          'entries.activation.probability',
+          'Worldbook entry probability must be between 0 and 100.',
+        );
+      }
+      final entryScanDepth = entry.recursion.entryScanDepth;
+      if (entryScanDepth != null && entryScanDepth < 0) {
+        throw ArgumentError.value(
+          entryScanDepth,
+          'entries.recursion.entryScanDepth',
+          'Worldbook entry scan depth must be non-negative.',
+        );
+      }
+    }
+  }
+}
+
+final class WorldbookOverviewBasic {
+  const WorldbookOverviewBasic({
+    required this.name,
+    required this.description,
+    required this.tags,
+  });
+
+  final String name;
+  final String description;
+  final List<String> tags;
+}
+
+final class WorldbookOverviewScan {
+  const WorldbookOverviewScan({
+    required this.depth,
+    required this.tokenBudget,
+    required this.recursiveScanning,
+    required this.maxRecursionDepth,
+    required this.allowEntryCascade,
+  });
+
+  final int depth;
+  final int? tokenBudget;
+  final bool recursiveScanning;
+  final int? maxRecursionDepth;
+  final bool? allowEntryCascade;
+}
+
+final class WorldbookOverviewRelation {
+  const WorldbookOverviewRelation({
+    required this.isExclusive,
+    required this.linkedCharacterName,
+    required this.linkedCharacterAvatar,
+  });
+
+  final bool isExclusive;
+  final String? linkedCharacterName;
+  final String? linkedCharacterAvatar;
+}
+
+final class WorldbookOverviewEntry {
+  const WorldbookOverviewEntry({
+    required this.id,
+    required this.uid,
+    required this.comment,
+    required this.content,
+    required this.enabled,
+    required this.trigger,
+    required this.placement,
+    required this.activation,
+    required this.matching,
+    required this.timing,
+    required this.group,
+    required this.recursion,
+    required this.characterFilter,
+  });
+
+  final String id;
+  final String uid;
+  final String comment;
+  final String content;
+  final bool enabled;
+  final WorldbookOverviewEntryTrigger trigger;
+  final WorldbookOverviewEntryPlacement placement;
+  final WorldbookOverviewEntryActivation activation;
+  final WorldbookOverviewEntryMatching matching;
+  final WorldbookOverviewEntryTiming timing;
+  final WorldbookOverviewEntryGroup group;
+  final WorldbookOverviewEntryRecursion recursion;
+  final String characterFilter;
+}
+
+final class WorldbookOverviewEntryTrigger {
+  const WorldbookOverviewEntryTrigger({
+    required this.keys,
+    required this.secondaryKeys,
+  });
+
+  final List<String> keys;
+  final List<String> secondaryKeys;
+}
+
+final class WorldbookOverviewEntryPlacement {
+  const WorldbookOverviewEntryPlacement({
+    required this.position,
+    required this.role,
+    required this.order,
+    required this.depth,
+    required this.insertionOrder,
+  });
+
+  final int position;
+  final int role;
+  final int order;
+  final int depth;
+  final int insertionOrder;
+}
+
+final class WorldbookOverviewEntryActivation {
+  const WorldbookOverviewEntryActivation({
+    required this.probability,
+    required this.useProbability,
+    required this.selectiveLogic,
+    required this.constant,
+    required this.selective,
+  });
+
+  final int probability;
+  final bool useProbability;
+  final int selectiveLogic;
+  final bool constant;
+  final bool selective;
+}
+
+final class WorldbookOverviewEntryMatching {
+  const WorldbookOverviewEntryMatching({
+    required this.caseSensitive,
+    required this.matchWholeWords,
+  });
+
+  final bool caseSensitive;
+  final bool matchWholeWords;
+}
+
+final class WorldbookOverviewEntryTiming {
+  const WorldbookOverviewEntryTiming({
+    required this.sticky,
+    required this.cooldown,
+    required this.delay,
+  });
+
+  final int sticky;
+  final int cooldown;
+  final int delay;
+}
+
+final class WorldbookOverviewEntryGroup {
+  const WorldbookOverviewEntryGroup({
+    required this.name,
+    required this.weight,
+    required this.override,
+    required this.useGroup,
+    required this.useGroupScoring,
+  });
+
+  final String name;
+  final int weight;
+  final int override;
+  final bool useGroup;
+  final bool useGroupScoring;
+}
+
+final class WorldbookOverviewEntryRecursion {
+  const WorldbookOverviewEntryRecursion({
+    required this.preventRecursion,
+    required this.excludeRecursion,
+    required this.delayUntilRecursion,
+    required this.entryScanDepth,
+  });
+
+  final bool preventRecursion;
+  final bool excludeRecursion;
+  final bool delayUntilRecursion;
+  final int? entryScanDepth;
+}
+
+final class Live2dAssetOverviewProjection extends AssetOverviewProjection {
+  Live2dAssetOverviewProjection({
+    required this.basic,
+    required this.runtime,
+    required this.layout,
+    required this.aliases,
+    required this.relation,
+    required this.media,
+  });
+
+  final Live2dOverviewBasic basic;
+  final Live2dOverviewRuntime runtime;
+  final Live2dOverviewLayout layout;
+  final Live2dOverviewAliases aliases;
+  final Live2dOverviewRelation relation;
+  final Live2dOverviewMedia media;
+}
+
+final class Live2dOverviewBasic {
+  const Live2dOverviewBasic({
+    required this.name,
+    required this.summary,
+    required this.description,
+    required this.tags,
+  });
+
+  final String name;
+  final String summary;
+  final String description;
+  final List<String> tags;
+}
+
+final class Live2dOverviewRuntime {
+  const Live2dOverviewRuntime({required this.modelJsonPath});
+
+  final String modelJsonPath;
+}
+
+final class Live2dOverviewLayout {
+  const Live2dOverviewLayout({
+    required this.x,
+    required this.y,
+    required this.centerX,
+    required this.centerY,
+    required this.scale,
+    this.width,
+    this.height,
+  });
+
+  final double x;
+  final double y;
+  final double centerX;
+  final double centerY;
+  final double scale;
+  final double? width;
+  final double? height;
+}
+
+final class Live2dOverviewAliases {
+  Live2dOverviewAliases({
+    required this.motions,
+    required this.expressions,
+    required this.startupMotionAlias,
+    required this.startupExpressionAlias,
+    required this.idleMotionAlias,
+  }) {
+    final motionAliases = _validateAliasTable(
+      pairs: motions,
+      tableName: 'motions',
+    );
+    final expressionAliases = _validateAliasTable(
+      pairs: expressions,
+      tableName: 'expressions',
+    );
+    if (!motionAliases.contains(startupMotionAlias)) {
+      throw ArgumentError.value(
+        startupMotionAlias,
+        'startupMotionAlias',
+        'Live2D startup motion alias must exist in motions.',
+      );
+    }
+    if (!motionAliases.contains(idleMotionAlias)) {
+      throw ArgumentError.value(
+        idleMotionAlias,
+        'idleMotionAlias',
+        'Live2D idle motion alias must exist in motions.',
+      );
+    }
+    if (!expressionAliases.contains(startupExpressionAlias)) {
+      throw ArgumentError.value(
+        startupExpressionAlias,
+        'startupExpressionAlias',
+        'Live2D startup expression alias must exist in expressions.',
+      );
+    }
+  }
+
+  final List<Live2dOverviewAliasPair> motions;
+  final List<Live2dOverviewAliasPair> expressions;
+  final String startupMotionAlias;
+  final String startupExpressionAlias;
+  final String idleMotionAlias;
+
+  static Set<String> _validateAliasTable({
+    required List<Live2dOverviewAliasPair> pairs,
+    required String tableName,
+  }) {
+    if (pairs.isEmpty) {
+      throw ArgumentError.value(
+        pairs,
+        tableName,
+        'Live2D $tableName aliases must be non-empty.',
+      );
+    }
+    final aliases = <String>{};
+    for (final pair in pairs) {
+      final alias = pair.alias.trim();
+      if (alias.isEmpty) {
+        throw ArgumentError.value(
+          pair.alias,
+          '$tableName.alias',
+          'Live2D $tableName alias must be non-empty.',
+        );
+      }
+      if (pair.target.trim().isEmpty) {
+        throw ArgumentError.value(
+          pair.target,
+          '$tableName.target',
+          'Live2D $tableName target must be non-empty.',
+        );
+      }
+      if (!aliases.add(alias)) {
+        throw ArgumentError.value(
+          pair.alias,
+          '$tableName.alias',
+          'Live2D $tableName alias must be unique.',
+        );
+      }
+    }
+    return aliases;
+  }
+}
+
+final class Live2dOverviewAliasPair {
+  const Live2dOverviewAliasPair({required this.alias, required this.target});
+
+  final String alias;
+  final String target;
+}
+
+final class Live2dOverviewRelation {
+  const Live2dOverviewRelation({
+    required this.linkedCharacterName,
+    required this.linkedCharacterAvatar,
+  });
+
+  final String? linkedCharacterName;
+  final String? linkedCharacterAvatar;
+}
+
+final class Live2dOverviewMedia {
+  const Live2dOverviewMedia({required this.coverUrl, required this.avatarUrl});
+
+  final String? coverUrl;
+  final String? avatarUrl;
+}
