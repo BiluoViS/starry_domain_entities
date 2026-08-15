@@ -83,4 +83,94 @@ void main() {
       expect(copy.entries.single.uid, 7);
     });
   });
+
+  /// S1 口径锁定：scan_depth 的默认值只有一个来源
+  /// ([WorldBookDraft.defaultScanDepth] = 4)，tokenBudget 缺省表示"不限制"(null)，
+  /// recursiveScanning 缺省为 false。这三条与后端契约对齐，任何一层写死字面量或
+  /// 回退成 0 都会让这里变红。
+  group('WorldBookDraft scan defaults', () {
+    Map<String, dynamic> storageJson([Map<String, dynamic> extra = const {}]) {
+      return <String, dynamic>{
+        'id': 'wb-defaults',
+        'name': 'Defaults',
+        'entries': const <dynamic>[],
+        'createdAt': '2026-01-01T00:00:00.000Z',
+        'modifiedAt': '2026-01-02T00:00:00.000Z',
+        ...extra,
+      };
+    }
+
+    test('defaultScanDepth is the single canonical value', () {
+      expect(WorldBookDraft.defaultScanDepth, 4);
+    });
+
+    test('constructor falls back to defaultScanDepth', () {
+      final draft = WorldBookDraft.empty(id: 'wb-empty');
+
+      expect(draft.scanDepth, WorldBookDraft.defaultScanDepth);
+      expect(draft.tokenBudget, isNull);
+      expect(draft.recursiveScanning, isFalse);
+    });
+
+    test('fromStorageJson: missing scanDepth falls back to 4', () {
+      final draft = WorldBookDraft.fromStorageJson(storageJson());
+
+      expect(draft.scanDepth, 4);
+      expect(draft.scanDepth, WorldBookDraft.defaultScanDepth);
+    });
+
+    test('fromStorageJson: explicit scanDepth 6 is preserved', () {
+      final draft = WorldBookDraft.fromStorageJson(
+        storageJson(<String, dynamic>{'scanDepth': 6}),
+      );
+
+      expect(draft.scanDepth, 6);
+    });
+
+    test('fromStorageJson: missing tokenBudget stays null (unlimited)', () {
+      final draft = WorldBookDraft.fromStorageJson(storageJson());
+
+      expect(draft.tokenBudget, isNull);
+    });
+
+    test('fromStorageJson: missing recursiveScanning defaults to false', () {
+      final draft = WorldBookDraft.fromStorageJson(storageJson());
+
+      expect(draft.recursiveScanning, isFalse);
+    });
+
+    test('overviewFromContent: missing scan_depth falls back to 4', () {
+      final overview = WorldBookDraft.overviewFromContent(<String, dynamic>{
+        'name': 'Lore',
+      });
+
+      expect(overview.scan.depth, 4);
+      expect(overview.scan.depth, WorldBookDraft.defaultScanDepth);
+    });
+
+    test('overviewFromContent: explicit scan_depth 6 is preserved', () {
+      final overview = WorldBookDraft.overviewFromContent(<String, dynamic>{
+        'name': 'Lore',
+        'scan_depth': 6,
+      });
+
+      expect(overview.scan.depth, 6);
+    });
+
+    test('overviewFromContent: missing token_budget stays null', () {
+      final overview = WorldBookDraft.overviewFromContent(<String, dynamic>{
+        'name': 'Lore',
+      });
+
+      expect(overview.scan.tokenBudget, isNull);
+    });
+
+    test('overviewFromContent: missing recursive_scanning is false', () {
+      final overview = WorldBookDraft.overviewFromContent(<String, dynamic>{
+        'name': 'Lore',
+      });
+
+      expect(overview.scan.recursiveScanning, isFalse);
+    });
+  });
 }

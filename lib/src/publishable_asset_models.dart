@@ -217,7 +217,9 @@ enum AssetContractState {
 enum UnsupportedAssetReason {
   unsupportedType(label: 'Unsupported asset type'),
   missingId(label: 'Missing asset id'),
-  notFound(label: 'Asset not found');
+  notFound(label: 'Asset not found'),
+  platformUnsupported(label: 'Platform unsupported'),
+  modelJsonMissing(label: 'Model json missing');
 
   const UnsupportedAssetReason({required this.label});
 

@@ -6,6 +6,10 @@ import 'character_draft.dart' show DraftField;
 import 'world_book_models.dart';
 
 class WorldBookDraft {
+  /// Canonical default scan depth for world books, shared by the constructor,
+  /// storage JSON decoding and overview projections so every layer agrees.
+  static const int defaultScanDepth = 4;
+
   const WorldBookDraft({
     required this.id,
     required this.name,
@@ -13,7 +17,7 @@ class WorldBookDraft {
     required this.createdAt,
     required this.modifiedAt,
     this.description = '',
-    this.scanDepth = 4,
+    this.scanDepth = defaultScanDepth,
     this.tokenBudget,
     this.recursiveScanning = false,
     this.maxRecursionDepth = 3,
@@ -42,7 +46,7 @@ class WorldBookDraft {
       id: json['id'].toString(),
       name: json['name']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
-      scanDepth: json['scanDepth'] as int? ?? 4,
+      scanDepth: json['scanDepth'] as int? ?? defaultScanDepth,
       tokenBudget: json['tokenBudget'] as int?,
       recursiveScanning: json['recursiveScanning'] as bool? ?? false,
       maxRecursionDepth: json['maxRecursionDepth'] as int? ?? 3,
@@ -339,7 +343,7 @@ class WorldBookDraft {
             const <String>[],
       ),
       scan: WorldbookOverviewScan(
-        depth: _asIntOrNull(content['scan_depth']) ?? 0,
+        depth: _asIntOrNull(content['scan_depth']) ?? defaultScanDepth,
         tokenBudget: _asIntOrNull(content['token_budget']),
         recursiveScanning: content['recursive_scanning'] as bool? ?? false,
         maxRecursionDepth: _asIntOrNull(content['max_recursion_depth']),
