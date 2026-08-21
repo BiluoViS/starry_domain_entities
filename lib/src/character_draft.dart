@@ -31,7 +31,6 @@ class CharacterDraft {
     this.depthPrompt,
     this.talkativeness = 0.5,
     this.creatorNotes = '',
-    this.creatorNotesMultilingual,
     this.tags = const [],
     this.creatorUserId = '',
     this.characterVersion = '1.0',
@@ -82,8 +81,6 @@ class CharacterDraft {
           : null,
       talkativeness: _parseTalkativeness(json['talkativeness']),
       creatorNotes: json['creatorNotes']?.toString() ?? '',
-      creatorNotesMultilingual: (json['creatorNotesMultilingual'] as Map?)
-          ?.cast<String, dynamic>(),
       tags: (json['tags'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
           .toList(),
@@ -251,7 +248,6 @@ class CharacterDraft {
   /// `data.extensions.talkativeness` wording only exists at the codec edge.
   final double talkativeness;
   final String creatorNotes;
-  final Map<String, dynamic>? creatorNotesMultilingual;
   final List<String> tags;
   final String creatorUserId;
   final String characterVersion;
@@ -291,7 +287,6 @@ class CharacterDraft {
     DraftField<CharacterDepthPrompt?>? depthPrompt,
     double? talkativeness,
     String? creatorNotes,
-    DraftField<Map<String, dynamic>?>? creatorNotesMultilingual,
     List<String>? tags,
     String? creatorUserId,
     String? characterVersion,
@@ -325,9 +320,6 @@ class CharacterDraft {
       depthPrompt: depthPrompt == null ? this.depthPrompt : depthPrompt.value,
       talkativeness: talkativeness ?? this.talkativeness,
       creatorNotes: creatorNotes ?? this.creatorNotes,
-      creatorNotesMultilingual: creatorNotesMultilingual == null
-          ? this.creatorNotesMultilingual
-          : creatorNotesMultilingual.value,
       tags: tags ?? this.tags,
       creatorUserId: creatorUserId ?? this.creatorUserId,
       characterVersion: characterVersion ?? this.characterVersion,
@@ -376,7 +368,6 @@ class CharacterDraft {
       'depthPrompt': depthPrompt?.toJson(),
       'talkativeness': talkativeness,
       'creatorNotes': creatorNotes,
-      'creatorNotesMultilingual': creatorNotesMultilingual,
       'tags': tags,
       'creatorUserId': creatorUserId,
       'characterVersion': characterVersion,
@@ -428,10 +419,6 @@ class CharacterDraft {
       'character_version': characterVersion,
       'extensions': extensions,
     };
-    if (creatorNotesMultilingual != null &&
-        creatorNotesMultilingual!.isNotEmpty) {
-      data['creator_notes_multilingual'] = creatorNotesMultilingual;
-    }
     return {'spec': 'chara_card_v3', 'spec_version': '3.0', 'data': data};
   }
 

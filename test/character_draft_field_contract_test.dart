@@ -31,7 +31,6 @@ void main() {
       ),
       talkativeness: 0.8,
       creatorNotes: 'long context recommended',
-      creatorNotesMultilingual: const <String, dynamic>{'zh': '建议长上下文'},
       characterVersion: '2.1.0',
       tags: const <String>['fantasy'],
       creatorUserId: 'user-1',
@@ -63,9 +62,6 @@ void main() {
 
     expect(restored.talkativeness, 0.8);
     expect(restored.creatorNotes, 'long context recommended');
-    expect(restored.creatorNotesMultilingual, <String, dynamic>{
-      'zh': '建议长上下文',
-    });
     expect(restored.characterVersion, '2.1.0');
     expect(restored.depthPrompt?.text, 'remember the vow');
     expect(restored.depthPrompt?.depth, 3);
@@ -100,9 +96,6 @@ void main() {
     expect(data['mes_example'], contains('{{user}}: hi'));
     expect(data['creator_notes'], 'long context recommended');
     expect(data['character_version'], '2.1.0');
-    expect(data['creator_notes_multilingual'], <String, dynamic>{
-      'zh': '建议长上下文',
-    });
 
     // Third-party frontends only read the extensions copy, so the promoted
     // internal fields must be mirrored back into it on the way out.
