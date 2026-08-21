@@ -29,12 +29,12 @@ class CharacterDraft {
     this.systemPrompt = '',
     this.historyInstructions = '',
     this.depthPrompt,
+    this.talkativeness = 0.5,
     this.creatorNotes = '',
     this.creatorNotesMultilingual,
     this.tags = const [],
     this.creatorUserId = '',
     this.characterVersion = '1.0',
-    this.extensions = const <String, dynamic>{},
     this.embeddedWorldBookJson,
     this.coverPath,
     this.illustrationPath,
@@ -80,6 +80,7 @@ class CharacterDraft {
               (json['depthPrompt'] as Map).cast<String, dynamic>(),
             )
           : null,
+      talkativeness: _parseTalkativeness(json['talkativeness']),
       creatorNotes: json['creatorNotes']?.toString() ?? '',
       creatorNotesMultilingual: (json['creatorNotesMultilingual'] as Map?)
           ?.cast<String, dynamic>(),
@@ -88,9 +89,6 @@ class CharacterDraft {
           .toList(),
       creatorUserId: json['creatorUserId']?.toString() ?? '',
       characterVersion: json['characterVersion']?.toString() ?? '1.0',
-      extensions:
-          (json['extensions'] as Map?)?.cast<String, dynamic>() ??
-          const <String, dynamic>{},
       embeddedWorldBookJson: (json['embeddedWorldBookJson'] as Map?)
           ?.cast<String, dynamic>(),
       coverPath: json['coverPath']?.toString(),
@@ -119,6 +117,18 @@ class CharacterDraft {
           ) ??
           AssetPackageAccessPolicy.disabled,
     );
+  }
+
+  /// Parses the first-class [talkativeness] value (0.0 - 1.0, default 0.5).
+  ///
+  /// No legacy `extensions` fallback on purpose: the free-form bag is deleted
+  /// and the test environment is rebuilt destructively.
+  static double _parseTalkativeness(Object? raw) {
+    final parsed = raw is num
+        ? raw.toDouble()
+        : double.tryParse(raw?.toString() ?? '');
+    if (parsed == null || parsed.isNaN) return 0.5;
+    return parsed.clamp(0.0, 1.0).toDouble();
   }
 
   /// Builds a draft from a server-side character overview projection so the
@@ -152,7 +162,11 @@ class CharacterDraft {
           ? null
           : CharacterDepthPrompt(text: depthPromptText),
       tags: List<String>.from(projection.identity.tags),
-      extensions: <String, dynamic>{'talkativeness': talkativeness},
+      talkativeness: talkativeness,
+      creatorNotes: projection.advanced.creatorNotes,
+      characterVersion: projection.advanced.characterVersion.trim().isEmpty
+          ? '1.0'
+          : projection.advanced.characterVersion,
       createdAt: timestamp,
       modifiedAt: timestamp,
     );
@@ -164,8 +178,6 @@ class CharacterDraft {
   /// round-trip. Media fields carry the draft's local *Path values; the detail
   /// view treats them as best-effort previews.
   CharacterAssetOverviewProjection toOverviewProjection() {
-    final talk = extensions['talkativeness'];
-    final double? talkativeness = talk is num ? talk.toDouble() : null;
     return CharacterAssetOverviewProjection(
       basic: CharacterOverviewBasic(name: name, nickname: nickname),
       identity: CharacterOverviewIdentity(
@@ -190,6 +202,8 @@ class CharacterDraft {
         postHistoryInstructions: historyInstructions,
         depthPrompt: depthPrompt?.text ?? '',
         groupChatTalkativeness: talkativeness,
+        creatorNotes: creatorNotes,
+        characterVersion: characterVersion,
       ),
     );
   }
@@ -232,12 +246,15 @@ class CharacterDraft {
   final String systemPrompt;
   final String historyInstructions;
   final CharacterDepthPrompt? depthPrompt;
+
+  /// Group-chat speaking eagerness (0.0 - 1.0). First-class field; the v3
+  /// `data.extensions.talkativeness` wording only exists at the codec edge.
+  final double talkativeness;
   final String creatorNotes;
   final Map<String, dynamic>? creatorNotesMultilingual;
   final List<String> tags;
   final String creatorUserId;
   final String characterVersion;
-  final Map<String, dynamic> extensions;
   final Map<String, dynamic>? embeddedWorldBookJson;
   final String? coverPath;
   final String? illustrationPath;
@@ -272,12 +289,12 @@ class CharacterDraft {
     String? systemPrompt,
     String? historyInstructions,
     DraftField<CharacterDepthPrompt?>? depthPrompt,
+    double? talkativeness,
     String? creatorNotes,
     DraftField<Map<String, dynamic>?>? creatorNotesMultilingual,
     List<String>? tags,
     String? creatorUserId,
     String? characterVersion,
-    Map<String, dynamic>? extensions,
     DraftField<Map<String, dynamic>?>? embeddedWorldBookJson,
     DraftField<String?>? coverPath,
     DraftField<String?>? illustrationPath,
@@ -306,6 +323,7 @@ class CharacterDraft {
       systemPrompt: systemPrompt ?? this.systemPrompt,
       historyInstructions: historyInstructions ?? this.historyInstructions,
       depthPrompt: depthPrompt == null ? this.depthPrompt : depthPrompt.value,
+      talkativeness: talkativeness ?? this.talkativeness,
       creatorNotes: creatorNotes ?? this.creatorNotes,
       creatorNotesMultilingual: creatorNotesMultilingual == null
           ? this.creatorNotesMultilingual
@@ -313,7 +331,6 @@ class CharacterDraft {
       tags: tags ?? this.tags,
       creatorUserId: creatorUserId ?? this.creatorUserId,
       characterVersion: characterVersion ?? this.characterVersion,
-      extensions: extensions ?? this.extensions,
       embeddedWorldBookJson: embeddedWorldBookJson == null
           ? this.embeddedWorldBookJson
           : embeddedWorldBookJson.value,
@@ -357,12 +374,12 @@ class CharacterDraft {
       'systemPrompt': systemPrompt,
       'historyInstructions': historyInstructions,
       'depthPrompt': depthPrompt?.toJson(),
+      'talkativeness': talkativeness,
       'creatorNotes': creatorNotes,
       'creatorNotesMultilingual': creatorNotesMultilingual,
       'tags': tags,
       'creatorUserId': creatorUserId,
       'characterVersion': characterVersion,
-      'extensions': extensions,
       'embeddedWorldBookJson': embeddedWorldBookJson,
       'coverPath': coverPath,
       'illustrationPath': illustrationPath,
@@ -381,6 +398,18 @@ class CharacterDraft {
   }
 
   Map<String, dynamic> toCanonicalJson() {
+    // v3 file protocol edge: `talkativeness` and `depth_prompt` live under
+    // `data.extensions` in chara_card_v3, so they are re-assembled here from
+    // the internal first-class fields. Third-party frontends (SillyTavern et
+    // al.) only read the extensions copy.
+    final extensions = <String, dynamic>{'talkativeness': talkativeness};
+    if (depthPrompt != null) {
+      extensions['depth_prompt'] = <String, dynamic>{
+        'prompt': depthPrompt!.text,
+        'depth': depthPrompt!.depth,
+        'role': depthPrompt!.role,
+      };
+    }
     final data = <String, dynamic>{
       'name': name,
       'nickname': nickname,

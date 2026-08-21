@@ -73,12 +73,20 @@ final class CharacterOverviewAdvanced {
     required this.postHistoryInstructions,
     required this.depthPrompt,
     required this.groupChatTalkativeness,
+    this.creatorNotes = '',
+    this.characterVersion = '',
   });
 
   final String systemPrompt;
   final String postHistoryInstructions;
   final String depthPrompt;
   final double? groupChatTalkativeness;
+
+  /// Author-facing notes carried by the character card body.
+  final String creatorNotes;
+
+  /// Card body version string (`character_version` in the manifest content).
+  final String characterVersion;
 }
 
 final class CharacterOverviewSafety {
