@@ -9,6 +9,7 @@ library;
 export 'src/asset_overview_projection.dart';
 export 'src/publishable_asset_models.dart';
 export 'src/preset_entities.dart';
+export 'src/worldbook_binding_entities.dart';
 export 'src/resource_entities.dart';
 export 'src/world_book_models.dart';
 export 'src/character_draft.dart';
