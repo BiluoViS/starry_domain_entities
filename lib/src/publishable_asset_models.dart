@@ -192,6 +192,37 @@ enum AssetPackageAccessPolicy {
   }
 }
 
+/// Which package profile actually backed a [PublishedAssetDetail]'s body.
+///
+/// The published package endpoint serves two profiles (`?profile=`) with two
+/// different audiences, and the caller's `capabilities.can_read_basic_package` /
+/// `can_read_full_package` decide which one a read may ask for:
+///
+/// * [full] — the whole manifest content (the 12 ontology keys included).
+/// * [basic] — the card shell only (title + the 8 general keys, which since the
+///   backend widened the profile also carry `nickname` and `first_message`).
+///   The body keys are withheld, either because the viewer is anonymous or
+///   because the author downgraded the asset to `public_basic`.
+/// * [none] — the caller may read neither profile, so no package read was
+///   issued at all and the detail carries the summary envelope alone.
+///
+/// It rides the detail so a surface can tell "the author left this field empty"
+/// apart from "this field was withheld from you" instead of guessing from the
+/// policy plus the session, which is the server's decision to make.
+enum PublishedPackageProfile {
+  none(wireValue: null),
+  basic(wireValue: 'basic_package'),
+  full(wireValue: 'full_package');
+
+  const PublishedPackageProfile({required this.wireValue});
+
+  /// `profile=` query value for the package read, or null when no read applies.
+  final String? wireValue;
+
+  /// Whether the manifest body (the 12 ontology keys) was NOT delivered.
+  bool get isBodyWithheld => this != PublishedPackageProfile.full;
+}
+
 enum PublishableAssetReviewStatus {
   draft(label: 'Draft'),
   published(label: 'Published'),
@@ -493,6 +524,7 @@ class PublishedAssetDetail {
     this.derivativePolicy,
     this.packageAccessPolicy,
     this.policyVersion,
+    this.packageProfile = PublishedPackageProfile.full,
   }) {
     if (!_overviewMatchesType(type, overview)) {
       throw ArgumentError.value(
@@ -533,6 +565,14 @@ class PublishedAssetDetail {
   final AssetDerivativePolicy? derivativePolicy;
   final AssetPackageAccessPolicy? packageAccessPolicy;
   final int? policyVersion;
+
+  /// Which package profile backed this detail's body fields.
+  ///
+  /// Defaults to [PublishedPackageProfile.full] because every non-catalog
+  /// source (local draft, fork preparation, tests) materializes the complete
+  /// body; only the published-catalog read can degrade it, and it sets this
+  /// explicitly from the caller's package capabilities.
+  final PublishedPackageProfile packageProfile;
 
   /// Rebuilds the detail with selected editable fields replaced while the
   /// "publish envelope" (id/slug/owner/stats/releases/reviewStatus/...) is
@@ -581,6 +621,7 @@ class PublishedAssetDetail {
       derivativePolicy: derivativePolicy ?? this.derivativePolicy,
       packageAccessPolicy: packageAccessPolicy ?? this.packageAccessPolicy,
       policyVersion: policyVersion,
+      packageProfile: packageProfile,
     );
   }
 

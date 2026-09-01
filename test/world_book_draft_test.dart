@@ -9,7 +9,7 @@ WorldBookDraft _draft() {
   return WorldBookDraft(
     id: 'wb-1',
     name: 'Original Name',
-    entries: <WorldInfoEntryModel>[WorldInfoEntryModel(uid: 7)],
+    entries: <WorldInfoEntryModel>[WorldInfoEntryModel(uid: '7')],
     createdAt: DateTime.utc(2026, 1, 1),
     modifiedAt: DateTime.utc(2026, 1, 2),
     tokenBudget: 1200,
@@ -80,7 +80,7 @@ void main() {
 
       expect(copy.name, 'Original Name');
       expect(copy.entries, same(draft.entries));
-      expect(copy.entries.single.uid, 7);
+      expect(copy.entries.single.uid, '7');
     });
   });
 

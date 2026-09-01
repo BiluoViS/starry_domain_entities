@@ -6,7 +6,7 @@ void main() {
   group('WorldInfoEntryModel round-trip', () {
     test('toJson -> fromJson preserves core fields', () {
       final entry = WorldInfoEntryModel(
-        uid: 42,
+        uid: '42',
         id: 7,
         comment: 'greeting',
         content: 'Hello world',
@@ -28,6 +28,12 @@ void main() {
         groupWeight: 9,
         automationId: 'auto-1',
         scanDepth: 4,
+        extensions: const <String, dynamic>{
+          'budgetPolicy': <String, dynamic>{'tier': 'low'},
+          'targetingPolicy': <String, dynamic>{
+            'scanSources': <String>['history', 'scenario'],
+          },
+        },
       );
 
       final restored = WorldInfoEntryModel.fromJson(entry.toJson());
@@ -54,6 +60,11 @@ void main() {
       expect(restored.groupWeight, entry.groupWeight);
       expect(restored.automationId, entry.automationId);
       expect(restored.scanDepth, entry.scanDepth);
+      expect(restored.extensions, entry.extensions);
+      expect(restored.extensions.containsKey('st_extra'), isFalse);
+      final copied = restored.copyWith(content: 'updated');
+      expect(copied.extensions, restored.extensions);
+      expect(copied.content, 'updated');
     });
   });
 
@@ -66,8 +77,7 @@ void main() {
         ),
       );
 
-      final restored =
-          CharacterDraft.fromStorageJson(draft.toStorageJson());
+      final restored = CharacterDraft.fromStorageJson(draft.toStorageJson());
 
       expect(restored.id, draft.id);
       expect(restored.name, draft.name);

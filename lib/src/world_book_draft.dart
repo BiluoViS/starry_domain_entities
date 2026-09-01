@@ -78,52 +78,26 @@ class WorldBookDraft {
   /// projection so the published detail page can hydrate a draft for the owner
   /// when no local drift copy exists yet.
   ///
-  /// uid bridge: the projection carries [WorldbookOverviewEntry.uid] as an
-  /// arbitrary String (numeric like `"30"` or symbolic like `"typed-entry"`),
-  /// while the draft's [WorldInfoEntryModel.uid] is an int. Numeric uids reuse
-  /// their numeric value; non-numeric uids are assigned a stable synthetic int
-  /// and the original String is registered in [_overviewUidMapKey] so
-  /// [toOverviewProjection] can regenerate the exact same String — keeping the
-  /// widget `ValueKey<String>('worldbook-entry-<uid>')` stable across an edit
-  /// round-trip. The map (and the projection relation, which the draft does not
-  /// natively field) ride along in [extensions] and survive drift/storage JSON,
-  /// but are stripped from [toCanonicalJson] so they never leak onto the wire.
+  /// [WorldbookOverviewEntry.uid] and [WorldInfoEntryModel.uid] are both
+  /// free-form Strings, so the projection uid is adopted verbatim — numeric
+  /// (`"30"`) and symbolic (`"typed-entry"`) alike. That keeps the widget
+  /// `ValueKey<String>('worldbook-entry-<uid>')` stable across an edit round
+  /// trip without a side table. The projection relation (which the draft does
+  /// not natively field) still rides along in [extensions] and survives
+  /// drift/storage JSON, but is stripped from [toCanonicalJson] so it never
+  /// leaks onto the wire.
   factory WorldBookDraft.fromProjection(
     WorldbookAssetOverviewProjection projection,
     String assetId, {
     DateTime? now,
   }) {
     final timestamp = now ?? DateTime.now();
-    final uidMap = <String, String>{};
-    final usedInts = <int>{};
 
-    // First pass: reserve numeric uids so synthetic assignment never collides.
-    final resolvedNumeric = <int, int>{};
-    for (var i = 0; i < projection.entries.length; i++) {
-      final raw = projection.entries[i].uid;
-      final parsed = int.tryParse(raw);
-      if (parsed != null && parsed.toString() == raw) {
-        resolvedNumeric[i] = parsed;
-        usedInts.add(parsed);
-      }
-    }
-
-    final entries = <WorldInfoEntryModel>[];
-    for (var i = 0; i < projection.entries.length; i++) {
-      final source = projection.entries[i];
-      final int intUid;
-      if (resolvedNumeric.containsKey(i)) {
-        intUid = resolvedNumeric[i]!;
-      } else {
-        intUid = _assignSyntheticUid(source.uid, usedInts);
-        usedInts.add(intUid);
-        uidMap[intUid.toString()] = source.uid;
-      }
-      entries.add(_entryFromProjection(source, intUid));
-    }
+    final entries = <WorldInfoEntryModel>[
+      for (final source in projection.entries) _entryFromProjection(source),
+    ];
 
     final extensions = <String, dynamic>{
-      if (uidMap.isNotEmpty) _overviewUidMapKey: uidMap,
       _overviewRelationKey: <String, dynamic>{
         'isExclusive': projection.relation.isExclusive,
         'linkedCharacterName': projection.relation.linkedCharacterName,
@@ -148,34 +122,20 @@ class WorldBookDraft {
     );
   }
 
-  /// Extension keys reserved for round-tripping overview-projection metadata
+  /// Extension key reserved for round-tripping overview-projection metadata
   /// the draft model does not natively field. Persisted with the working copy
   /// (storage JSON) but stripped from the canonical publish payload.
-  static const String _overviewUidMapKey = '__overviewUidMap';
   static const String _overviewRelationKey = '__overviewRelation';
   static const List<String> _reservedExtensionKeys = <String>[
-    _overviewUidMapKey,
     _overviewRelationKey,
   ];
 
-  static int _assignSyntheticUid(String source, Set<int> used) {
-    var candidate = source.hashCode & 0x7fffffff;
-    if (candidate == 0) {
-      candidate = 1;
-    }
-    while (used.contains(candidate)) {
-      candidate = candidate == 0x7fffffff ? 1 : candidate + 1;
-    }
-    return candidate;
-  }
-
   static WorldInfoEntryModel _entryFromProjection(
     WorldbookOverviewEntry source,
-    int intUid,
   ) {
     return WorldInfoEntryModel(
       id: int.tryParse(source.id),
-      uid: intUid,
+      uid: source.uid,
       comment: source.comment,
       content: source.content,
       keys: List<String>.from(source.trigger.keys),
@@ -287,7 +247,6 @@ class WorldBookDraft {
   /// projection also re-validates uid uniqueness/non-emptiness, probability and
   /// depth bounds, so no duplicate validation is performed here.
   WorldbookAssetOverviewProjection toOverviewProjection() {
-    final uidMap = _overviewUidMap();
     return WorldbookAssetOverviewProjection(
       basic: WorldbookOverviewBasic(
         name: name,
@@ -303,7 +262,7 @@ class WorldBookDraft {
       ),
       relation: _overviewRelation(),
       entries: <WorldbookOverviewEntry>[
-        for (final entry in entries) _entryToProjection(entry, uidMap),
+        for (final entry in entries) _entryToProjection(entry),
       ],
     );
   }
@@ -315,8 +274,7 @@ class WorldBookDraft {
   /// `extensions.st_extra` and converts the `position` string<->number) and the
   /// same [_entryToProjection] mapping used by [toOverviewProjection], so the
   /// read path and the draft->projection path share one source of truth and can
-  /// never drift. The read path passes an identity uid map, so each entry's uid
-  /// is [WorldInfoEntryModel.uid] stringified.
+  /// never drift.
   ///
   /// NOTE: relation metadata (`__overviewRelation`) is a reserved extension key
   /// stripped from the wire by [toCanonicalJson], so it cannot be recovered on
@@ -331,7 +289,7 @@ class WorldBookDraft {
       for (final raw in rawEntries) {
         if (raw is! Map) continue;
         final model = WorldInfoEntryModel.fromJson(raw.cast<String, dynamic>());
-        entries.add(_entryToProjection(model, const <String, String>{}));
+        entries.add(_entryToProjection(model));
       }
     }
     return WorldbookAssetOverviewProjection(
@@ -385,16 +343,6 @@ class WorldBookDraft {
     );
   }
 
-  Map<String, String> _overviewUidMap() {
-    final raw = extensions[_overviewUidMapKey];
-    if (raw is Map) {
-      return raw.map(
-        (key, value) => MapEntry(key.toString(), value.toString()),
-      );
-    }
-    return const <String, String>{};
-  }
-
   WorldbookOverviewRelation _overviewRelation() {
     final raw = extensions[_overviewRelationKey];
     if (raw is Map) {
@@ -411,14 +359,10 @@ class WorldBookDraft {
     );
   }
 
-  static WorldbookOverviewEntry _entryToProjection(
-    WorldInfoEntryModel entry,
-    Map<String, String> uidMap,
-  ) {
-    final uidStr = uidMap[entry.uid.toString()] ?? entry.uid.toString();
+  static WorldbookOverviewEntry _entryToProjection(WorldInfoEntryModel entry) {
     return WorldbookOverviewEntry(
-      id: uidStr,
-      uid: uidStr,
+      id: entry.uid,
+      uid: entry.uid,
       comment: entry.comment,
       content: entry.content,
       enabled: entry.enabled,

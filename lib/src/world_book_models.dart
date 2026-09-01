@@ -1,6 +1,8 @@
 // Data models for World Book with full entry support.
 // This file contains models for creating and editing world books with all fields.
 
+import 'dart:math';
+
 /// Position conversion utilities
 int positionStringToNumber(String? pos) {
   switch (pos) {
@@ -50,6 +52,35 @@ int? _coerceIntOrNull(dynamic value) {
   return int.tryParse(text);
 }
 
+/// Reads a boolean that a foreign dialect may have written as a number.
+///
+/// A plain `as bool?` cast is wrong here, not merely strict: SillyTavern stores
+/// `delayUntilRecursion` as `bool | number` (a number carries the recursion
+/// level), so a book with "Recursion Level" set arrives with an `int` and the
+/// cast throws `type 'int' is not a subtype of type 'bool?'` — taking the whole
+/// import down. The sibling recursion flags are read the same way because
+/// third-party tools emit the same numeric shape for them.
+///
+/// Returns `null` for absent or unrecognizable values so callers keep their own
+/// default, matching the `??` chains around it. Truthiness follows the dialects
+/// this layer already tolerates elsewhere: `0` is false, any other number true.
+bool? _coerceBoolOrNull(Object? value) {
+  if (value == null) return null;
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    switch (value.trim().toLowerCase()) {
+      case 'true':
+      case '1':
+        return true;
+      case 'false':
+      case '0':
+        return false;
+    }
+  }
+  return null;
+}
+
 Object? _preserveVectorizedValue(dynamic value) {
   if (value == null) return null;
   if (value is bool || value is String) {
@@ -63,6 +94,63 @@ Object? _preserveVectorizedValue(dynamic value) {
 Map<String, dynamic>? _coerceJsonMap(Object? value) {
   if (value is! Map) return null;
   return Map<String, dynamic>.from(value);
+}
+
+final Random _uidRandom = Random.secure();
+
+/// Mints a fresh entry identity (RFC 4122 version 4).
+///
+/// Only ever called for an entry that arrives *without* an identity. An entry
+/// that already carries a uid — numeric like `"5"` or symbolic like
+/// `"intro-a"` — keeps it verbatim, because the uid is the entry's identity
+/// across a round trip: rewriting it would silently re-inject the entry (the
+/// host's `"<bookId>:<uid>"` dedupe token would no longer match) and would
+/// orphan its database row.
+String newWorldInfoEntryUid() {
+  final bytes = List<int>.generate(16, (_) => _uidRandom.nextInt(256));
+  // Version 4, variant 1 (RFC 4122 §4.4).
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+/// Reads an entry identity from JSON, preserving whatever the author wrote.
+///
+/// Numbers are stringified so canonical JSON that still carries `"uid": 5`
+/// keeps resolving to the same entry as `"uid": "5"`. A missing or blank uid
+/// is the only case that mints a new identity.
+String _coerceEntryUid(Object? value) {
+  if (value is String) {
+    final text = value.trim();
+    if (text.isNotEmpty) return text;
+  } else if (value is num) {
+    return value is int ? value.toString() : value.toString();
+  } else if (value != null) {
+    final text = value.toString().trim();
+    if (text.isNotEmpty) return text;
+  }
+  return newWorldInfoEntryUid();
+}
+
+/// Returns [extensions] without the `st_extra` key.
+///
+/// `st_extra` is [WorldInfoEntryModel]'s own round-trip container; the model
+/// rebuilds it from its advanced fields on serialization, so retaining the raw
+/// copy would duplicate it. All other keys are preserved verbatim.
+Map<String, dynamic> _extensionsWithoutStExtra(
+  Map<String, dynamic>? extensions,
+) {
+  if (extensions == null || extensions.isEmpty) {
+    return const <String, dynamic>{};
+  }
+  return <String, dynamic>{
+    for (final entry in extensions.entries)
+      if (entry.key != 'st_extra') entry.key: entry.value,
+  };
 }
 
 /// World Info Entry model with all fields
@@ -105,6 +193,7 @@ class WorldInfoEntryModel {
     this.vectorized,
     this.displayIndex = 0,
     this.isFavorite = false,
+    this.extensions = const <String, dynamic>{},
   });
 
   factory WorldInfoEntryModel.fromJson(Map<String, dynamic> json) {
@@ -121,7 +210,7 @@ class WorldInfoEntryModel {
 
     return WorldInfoEntryModel(
       id: json['id'] as int?,
-      uid: json['uid'] as int? ?? DateTime.now().microsecondsSinceEpoch,
+      uid: _coerceEntryUid(json['uid']),
       comment: json['comment'] as String? ?? '',
       content: json['content'] as String? ?? '',
       keys: (json['keys'] as List?)?.map((e) => e.toString()).toList() ?? [],
@@ -169,16 +258,21 @@ class WorldInfoEntryModel {
           stExtra?['use_group_scoring'] as bool? ??
           false,
       preventRecursion:
-          json['prevent_recursion'] as bool? ??
-          stExtra?['prevent_recursion'] as bool? ??
+          _coerceBoolOrNull(json['prevent_recursion']) ??
+          _coerceBoolOrNull(stExtra?['prevent_recursion']) ??
           false,
       excludeRecursion:
-          json['exclude_recursion'] as bool? ??
-          stExtra?['exclude_recursion'] as bool? ??
+          _coerceBoolOrNull(json['exclude_recursion']) ??
+          _coerceBoolOrNull(stExtra?['exclude_recursion']) ??
           false,
+      // A numeric value here is SillyTavern's recursion *level*. It is coerced
+      // to the boolean gate; the level itself rides in
+      // `extensions.activationPolicy.delayLevel`, written by the inbound
+      // translator, so canonical shape stays unchanged (see field-mapping
+      // matrix §8.1).
       delayUntilRecursion:
-          json['delay_until_recursion'] as bool? ??
-          stExtra?['delay_until_recursion'] as bool? ??
+          _coerceBoolOrNull(json['delay_until_recursion']) ??
+          _coerceBoolOrNull(stExtra?['delay_until_recursion']) ??
           false,
       automationId:
           json['automation_id'] as String? ??
@@ -193,11 +287,20 @@ class WorldInfoEntryModel {
       vectorized: _preserveVectorizedValue(json['vectorized']),
       displayIndex: json['display_index'] as int? ?? 0,
       isFavorite: json['is_favorite'] as bool? ?? false,
+      extensions: _extensionsWithoutStExtra(extensions),
     );
   }
 
   int? id;
-  final int uid;
+
+  /// Stable identity of this entry within its book.
+  ///
+  /// Free-form on purpose: SillyTavern writes small integers (`"0"`, `"23"`),
+  /// hand-authored books use slugs (`"intro-a"`), and locally created entries
+  /// get a UUID v4. Nothing downstream parses it — the compiler's `entryUid`,
+  /// the `"<bookId>:<uid>"` dedupe token and the `entry_uid` TEXT column are all
+  /// String — so an imported value is carried through verbatim.
+  final String uid;
   String comment;
   String content;
   List<String> keys;
@@ -206,6 +309,8 @@ class WorldInfoEntryModel {
   int
   position; // 0=before_char, 1=after_char, 2=before_example, 3=after_example
   int role; // 0=System, 1=User, 2=Assistant
+  /// Display/arrangement order within the book. NOT the injection priority:
+  /// SillyTavern's `order` maps to [insertionOrder], not here.
   int order;
   int depth;
   int probability; // 0-100
@@ -213,7 +318,7 @@ class WorldInfoEntryModel {
   int sticky;
   int cooldown;
   int delay;
-  int selectiveLogic; // 0=AND, 1=NOT, 2=OR
+  int selectiveLogic; // 0=AND_ANY, 1=NOT_ALL, 2=NOT_ANY, 3=AND_ALL
   bool caseSensitive;
   bool matchWholeWords;
   bool constant;
@@ -235,6 +340,18 @@ class WorldInfoEntryModel {
   int displayIndex;
   bool isFavorite;
 
+  /// Entry-level extensions other than `st_extra`.
+  ///
+  /// `st_extra` is this model's own round-trip container (rebuilt by [toJson]
+  /// from the advanced fields), so it is stripped here to avoid duplicating it.
+  /// Everything else — notably the runtime-policy sub-maps
+  /// (`budgetPolicy`, `activationPolicy`, `targetingPolicy`, `outputPolicy`) and
+  /// policy keys the compiler reads via
+  /// `WorldInfoRuntimePolicy.fromEntryExtensions` — must survive the draft layer,
+  /// otherwise imported policy data silently disappears before it reaches the
+  /// compiler.
+  Map<String, dynamic> extensions;
+
   Map<String, dynamic> toJson() {
     // Pack advanced fields into extensions.st_extra
     final stExtra = <String, dynamic>{
@@ -254,6 +371,11 @@ class WorldInfoEntryModel {
       if (automationId.isNotEmpty) 'automation_id': automationId,
       if (addMemo) 'add_memo': addMemo,
       if (scanDepth != null) 'scan_depth': scanDepth,
+    };
+
+    final mergedExtensions = <String, dynamic>{
+      ...extensions,
+      if (stExtra.isNotEmpty) 'st_extra': stExtra,
     };
 
     return {
@@ -279,13 +401,13 @@ class WorldInfoEntryModel {
         'character_filter': characterFilter,
       if (displayIndex != 0) 'display_index': displayIndex,
       if (isFavorite) 'is_favorite': isFavorite,
-      if (stExtra.isNotEmpty) 'extensions': {'st_extra': stExtra},
+      if (mergedExtensions.isNotEmpty) 'extensions': mergedExtensions,
     };
   }
 
   WorldInfoEntryModel copyWith({
     int? id,
-    int? uid,
+    String? uid,
     String? comment,
     String? content,
     List<String>? keys,
@@ -321,6 +443,7 @@ class WorldInfoEntryModel {
     Object? vectorized = _vectorizedNoChange,
     int? displayIndex,
     bool? isFavorite,
+    Map<String, dynamic>? extensions,
   }) {
     return WorldInfoEntryModel(
       id: id ?? this.id,
@@ -366,6 +489,7 @@ class WorldInfoEntryModel {
           : vectorized,
       displayIndex: displayIndex ?? this.displayIndex,
       isFavorite: isFavorite ?? this.isFavorite,
+      extensions: extensions ?? this.extensions,
     );
   }
 }
