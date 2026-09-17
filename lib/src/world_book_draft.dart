@@ -458,8 +458,4 @@ class WorldBookDraft {
       'entries': entries.map((entry) => entry.toJson()).toList(),
     };
   }
-
-  String toPrettyJson() {
-    return const JsonEncoder.withIndent('  ').convert(toCanonicalJson());
-  }
 }

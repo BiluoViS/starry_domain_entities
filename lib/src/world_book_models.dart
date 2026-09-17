@@ -3,8 +3,12 @@
 
 import 'dart:math';
 
-/// Position conversion utilities
-int positionStringToNumber(String? pos) {
+/// Position conversion utilities.
+///
+/// [positionNumberToString] is exported for hosts that persist the numeric
+/// form; the inverse stays private because the only caller is this file's own
+/// [WorldInfoEntryModel.fromJson].
+int _positionStringToNumber(String? pos) {
   switch (pos) {
     case 'after_char':
       return 1;
@@ -111,9 +115,9 @@ String newWorldInfoEntryUid() {
   // Version 4, variant 1 (RFC 4122 §4.4).
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes
-      .map((b) => b.toRadixString(16).padLeft(2, '0'))
-      .join();
+    final hex = bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
@@ -205,7 +209,7 @@ class WorldInfoEntryModel {
     final positionRaw = json['position'];
     final positionStr = positionRaw is String ? positionRaw : null;
     final positionNum = positionStr != null
-        ? positionStringToNumber(positionStr)
+        ? _positionStringToNumber(positionStr)
         : (_coerceIntOrNull(positionRaw) ?? 0);
 
     return WorldInfoEntryModel(
@@ -291,6 +295,14 @@ class WorldInfoEntryModel {
     );
   }
 
+  /// Legacy numeric row id, superseded by [uid] as the entry's identity.
+  ///
+  /// Still read and written by [fromJson] / [toJson] so a payload that carries
+  /// one survives a round trip, but nothing downstream keys off it. Note the
+  /// draft projection ([WorldInfoEntryModel] built from a WorldBookDraft)
+  /// parses it out of the draft's String id, so for locally created entries --
+  /// whose ids are UUIDs -- it lands as null. Do not treat a non-null value as
+  /// available, and do not add a consumer: use [uid].
   int? id;
 
   /// Stable identity of this entry within its book.
