@@ -432,10 +432,10 @@ class WorldBookDraft {
       'creatorNotes': creatorNotes,
       'extensions': extensions,
       'entries': entries.map((entry) => entry.toJson()).toList(),
-      'createdAt': createdAt.toIso8601String(),
-      'modifiedAt': modifiedAt.toIso8601String(),
+      'createdAt': createdAt.toUtc().toIso8601String(),
+      'modifiedAt': modifiedAt.toUtc().toIso8601String(),
       'lastRevisionId': lastRevisionId,
-      'deletedAt': deletedAt?.toIso8601String(),
+      'deletedAt': deletedAt?.toUtc().toIso8601String(),
     };
   }
 
