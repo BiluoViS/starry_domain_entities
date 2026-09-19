@@ -8,14 +8,42 @@ import 'dart:math';
 /// [positionNumberToString] is exported for hosts that persist the numeric
 /// form; the inverse stays private because the only caller is this file's own
 /// [WorldInfoEntryModel.fromJson].
+///
+/// The textual parser trims and lower-cases before matching, and accepts the
+/// same spelling variants as starry_prompt_compiler's
+/// worldInfoPositionFromString for every position this package's 0..3
+/// numeric scheme can represent. Before this alignment,  after_char and
+/// After_Char both silently became efore_char.
+///
+/// Deliberately NOT accepted here: t_depth / tdepth, outlet,
+/// ntop / efore_author_note, nbottom / fter_author_note. The
+/// compiler recognizes all six, but this package encodes position as an int in
+/// 0..3 and reserves no code for any of them, so there is nothing to map them
+/// onto. Widening the numeric scheme is a larger change than aligning the
+/// spellings and is not attempted here.
+///
+/// Unknown input still collapses to `0`, which is indistinguishable from a
+/// caller who deliberately chose `before_char`. That is a real defect and it
+/// is deliberately NOT repaired here: the replacement rule (reject / preserve
+/// raw / distinguishable sentinel) changes the public contract and is the
+/// user's decision. See tasks 4.3-4.5 and 7.1-7.2 of the
+/// `unify-instant-basis-and-position-parsing` change.
 int _positionStringToNumber(String? pos) {
-  switch (pos) {
+  switch (pos?.trim().toLowerCase()) {
+    case 'after':
     case 'after_char':
+    case 'afterchardefs':
       return 1;
     case 'before_example':
+    case 'emtop':
       return 2;
     case 'after_example':
+    case 'embottom':
       return 3;
+    case 'before':
+    case 'before_char':
+    case 'beforechardefs':
+      return 0;
     default:
       return 0; // before_char
   }
