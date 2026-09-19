@@ -161,10 +161,11 @@ void main() {
 
     test('mixed numeric and symbolic uids are accepted', () {
       final projection = build(<String>['0', '23', 'intro-a']);
-      expect(
-        projection.entries.map((item) => item.uid).toList(),
-        <String>['0', '23', 'intro-a'],
-      );
+      expect(projection.entries.map((item) => item.uid).toList(), <String>[
+        '0',
+        '23',
+        'intro-a',
+      ]);
     });
 
     test('an empty uid is rejected', () {

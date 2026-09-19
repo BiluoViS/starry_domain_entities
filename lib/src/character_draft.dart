@@ -152,7 +152,9 @@ class CharacterDraft {
       scenario: projection.identity.scenario,
       firstMessage: projection.behavior.firstMessage,
       exampleMessages: projection.behavior.exampleMessages,
-      alternateGreetings: List<String>.from(projection.behavior.alternateGreetings),
+      alternateGreetings: List<String>.from(
+        projection.behavior.alternateGreetings,
+      ),
       systemPrompt: projection.advanced.systemPrompt,
       historyInstructions: projection.advanced.postHistoryInstructions,
       depthPrompt: depthPromptText.isEmpty

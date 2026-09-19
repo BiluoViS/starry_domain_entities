@@ -173,7 +173,10 @@ enum AssetPackageAccessPolicy {
   publicBasic(wireValue: 'public_basic', label: 'Public basic package'),
   publicFull(wireValue: 'public_full', label: 'Public full package');
 
-  const AssetPackageAccessPolicy({required this.wireValue, required this.label});
+  const AssetPackageAccessPolicy({
+    required this.wireValue,
+    required this.label,
+  });
 
   final String wireValue;
   final String label;

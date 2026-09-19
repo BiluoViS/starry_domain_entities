@@ -235,8 +235,9 @@ class WorldBookDraft {
       entries: entries ?? this.entries,
       createdAt: createdAt ?? this.createdAt,
       modifiedAt: modifiedAt ?? this.modifiedAt,
-      lastRevisionId:
-          lastRevisionId == null ? this.lastRevisionId : lastRevisionId.value,
+      lastRevisionId: lastRevisionId == null
+          ? this.lastRevisionId
+          : lastRevisionId.value,
       deletedAt: deletedAt == null ? this.deletedAt : deletedAt.value,
     );
   }
@@ -441,8 +442,7 @@ class WorldBookDraft {
   Map<String, dynamic> toCanonicalJson() {
     final publicExtensions = <String, dynamic>{
       for (final entry in extensions.entries)
-        if (!_reservedExtensionKeys.contains(entry.key))
-          entry.key: entry.value,
+        if (!_reservedExtensionKeys.contains(entry.key)) entry.key: entry.value,
     };
     return {
       'name': name,
