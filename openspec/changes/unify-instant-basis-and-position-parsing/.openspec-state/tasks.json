@@ -1,0 +1,650 @@
+{
+  "version": 4,
+  "tasksRevision": "07fe4e45295751b17f7d56f9e47195f6bb397370d8c7a6aea9d9082f62842e46",
+  "reconciledAt": "2026-09-19T21:06:59.077Z",
+  "tasks": {
+    "task_f0d8173308c0f86e8e6f9216": {
+      "id": "task_f0d8173308c0f86e8e6f9216",
+      "taskKey": "1.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "1. Re-establish both inventories"
+      ],
+      "ordinal": 1,
+      "description": "1.1 Re-grep for `toIso8601String` and confirm which sites carry `.toUtc()`: `preset_entities.dart`, `resource_entities.dart`, `worldbook_binding_entities.dart` (UTC) vs `character_draft.dart:383,384,386` and `world_book_draft.dart:435,436,438` (bare)",
+      "sourceClaim": "completed",
+      "sourceFingerprint": "95f6b18dddeca276e1cb03ee11acb841055a4cb459cc7aa4f476252784ee5953",
+      "state": "completed",
+      "evidence": [
+        {
+          "id": "984f9f31-d1b1-457c-bfba-7067e4592327",
+          "kind": "analysis",
+          "source": "executed",
+          "summary": "rg -n \"toIso8601String\" lib in starry_domain_entities: 20 lines total. 14 already carry .toUtc() (preset_entities.dart:96,97,191,192; worldbook_binding_entities.dart:143,144; resource_entities.dart:127,128,169,170,247,248,304,305). 6 were bare, exactly as the task states: character_draft.dart:383,384,386 and world_book_draft.dart:435,436,438. Inventory confirmed with no discrepancy.",
+          "command": "rg -n \"toIso8601String\" lib",
+          "workingDirectory": ".",
+          "workingDirectoryScope": "workspace",
+          "exitCode": 0,
+          "recordedAt": "2026-09-19T21:06:34.332Z"
+        }
+      ],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:06:59.077Z"
+    },
+    "task_597e268bf28b1a44061b3382": {
+      "id": "task_597e268bf28b1a44061b3382",
+      "taskKey": "1.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "1. Re-establish both inventories"
+      ],
+      "ordinal": 2,
+      "description": "1.2 Confirm the four position implementations still sit at `world_book_models.dart:11-22`, `:24-35`, `:207-211` and `asset_overview_projection.dart:265,272`",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "5461b875adfbaca4994411f1f0001625ef80e0496fac21c03624cf266dff94ae",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_636d0ab048c4ef77c840185e": {
+      "id": "task_636d0ab048c4ef77c840185e",
+      "taskKey": "1.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "1. Re-establish both inventories"
+      ],
+      "ordinal": 3,
+      "description": "1.3 Re-run the measurement: input `7` resolving via `before_char` to `0`, and every integer `>= 4` plus negatives collapsing to `0`. Record the actual observed values rather than restating this line",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "9d5a0d14534da5def71bf8941abfc9c62a44125b3d275117a907848c42000fca",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_3cd96f376e7ae2dec0614d8b": {
+      "id": "task_3cd96f376e7ae2dec0614d8b",
+      "taskKey": "1.4",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "1. Re-establish both inventories"
+      ],
+      "ordinal": 4,
+      "description": "1.4 Diff this package's alias table against the compiler's and list exactly which aliases are missing here (`at_depth`, `outlet`, `antop`, …)",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "7fbfae0fc738b5285fae6229713cde1865ecc7ca2be6d2a407ab8557e53a0246",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_a9154d99420a3bb93f6ff69e": {
+      "id": "task_a9154d99420a3bb93f6ff69e",
+      "taskKey": "1.5",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "1. Re-establish both inventories"
+      ],
+      "ordinal": 5,
+      "description": "1.5 Record the baseline: `dart analyze` clean, `dart test` at 39 cases, `dart format --set-exit-if-changed .` clean",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "413cec402eb05d69735332b93346e07a6605e81b5bedaf2989a894f34871f0f3",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_eeebdb9c87242944a49c14a3": {
+      "id": "task_eeebdb9c87242944a49c14a3",
+      "taskKey": "2.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "2. Make coverage capable of failing"
+      ],
+      "ordinal": 6,
+      "description": "2.1 Add an instant round-trip case with a non-UTC input for `character_draft` and `world_book_draft`",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "18b625c4612938e51943be3700246c28beebd848cbaf8e6ce16fc889b344354f",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_00a662acfc0a9ed1b76aa01e": {
+      "id": "task_00a662acfc0a9ed1b76aa01e",
+      "taskKey": "2.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "2. Make coverage capable of failing"
+      ],
+      "ordinal": 7,
+      "description": "2.2 Add position round-trip cases for `7`, for another integer `>= 4`, and for a negative integer",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "4587af1c34d19dc813fb50bb6ce5d6f8b15fffb88f7ba52c1995ec531d7cf8c2",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_78c1f25f1e4a99d4c14553e5": {
+      "id": "task_78c1f25f1e4a99d4c14553e5",
+      "taskKey": "2.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "2. Make coverage capable of failing"
+      ],
+      "ordinal": 8,
+      "description": "2.3 Add cases for textual position input differing only in whitespace or letter case",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "1a74ccf980ebce507fe9e2e12897db636017f3a9042af671f0c8629d2a3d1b4f",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_0bdf452fb4f1d384df3946d4": {
+      "id": "task_0bdf452fb4f1d384df3946d4",
+      "taskKey": "2.4",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "2. Make coverage capable of failing"
+      ],
+      "ordinal": 9,
+      "description": "2.4 Add a case for each alias found missing in 1.4",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "df3520864e30d85ed4c4fec4ae5baadd0cab4b4d6715ed8dff51fc488f7a86bc",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_d18ef191a1ffc96630fd6665": {
+      "id": "task_d18ef191a1ffc96630fd6665",
+      "taskKey": "2.5",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "2. Make coverage capable of failing"
+      ],
+      "ordinal": 10,
+      "description": "2.5 Run all of them BEFORE any production change and record which fail. Tests that have never failed are not evidence",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "c491c3d4aa9b50580523c774ec580ebd0d42495668c299bd22c27294e682dc65",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_64dd5d5baadee3f0e932c545": {
+      "id": "task_64dd5d5baadee3f0e932c545",
+      "taskKey": "3.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "3. Unify the instant basis — complete before any helper extraction"
+      ],
+      "ordinal": 11,
+      "description": "3.1 Normalize to UTC at `character_draft.dart:383,384,386`",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "f23dce9b5184e0856dd2e38334fce9e62993750e53875ae3bbc1b6684286e141",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_8d70812a3a5f94969da915a2": {
+      "id": "task_8d70812a3a5f94969da915a2",
+      "taskKey": "3.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "3. Unify the instant basis — complete before any helper extraction"
+      ],
+      "ordinal": 12,
+      "description": "3.2 Normalize to UTC at `world_book_draft.dart:435,436,438`",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "c8253607f1dbfbd946ffab4b35bcb3edcefcfe0649bd0556a46e0dc6d55d5ade",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_f5634026ac0df387846c1d1d": {
+      "id": "task_f5634026ac0df387846c1d1d",
+      "taskKey": "3.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "3. Unify the instant basis — complete before any helper extraction"
+      ],
+      "ordinal": 13,
+      "description": "3.3 Record whether normalization was applied at construction or at serialization, and why",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "42fb54cd742a2ae77cbf81ff73274af8e984bd3d16e2e757739e9dde49bcd532",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_c6a996d5d142cbc7248d9b7e": {
+      "id": "task_c6a996d5d142cbc7248d9b7e",
+      "taskKey": "3.4",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "3. Unify the instant basis — complete before any helper extraction"
+      ],
+      "ordinal": 14,
+      "description": "3.4 Confirm every serialized instant in this package now ends in `Z` and the 2.1 tests pass",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "1c10e010aa49d46ef29a57ec7a7d067d1f87375464aa8bb8e62d2780c64df6a9",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_5e16e2d96b1d63f88dc71290": {
+      "id": "task_5e16e2d96b1d63f88dc71290",
+      "taskKey": "3.5",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "3. Unify the instant basis — complete before any helper extraction"
+      ],
+      "ordinal": 15,
+      "description": "3.5 Do NOT extract a shared helper yet, and do NOT share one with `starry_prompt_compiler` until both packages are individually unified",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "fb82c1acd1698c03d0f36eb8e30778ef38263966973bedca9630d791a8e1de76",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_b864a2b742ddd25221483f27": {
+      "id": "task_b864a2b742ddd25221483f27",
+      "taskKey": "4.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 16,
+      "description": "4.1 Add the missing aliases from 1.4 to this package's table. Widening here is additive; narrowing the compiler would break imports that currently work",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "a9edb40e7dcdc4f8d1ebb437734e3ab0cabd4de11b18c2933ea488daf03ba6a3",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_b5fc7ed0b711d9cd1fb484bf": {
+      "id": "task_b5fc7ed0b711d9cd1fb484bf",
+      "taskKey": "4.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 17,
+      "description": "4.2 Add trimming and case-normalization to the textual parser at `world_book_models.dart:11-22`",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "31a6cb76ecbe548dc53ebd83360f0cca9223b502278ce2d65bf1a7f5464c6ef3",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.306Z"
+    },
+    "task_72086314f6cdbf2121670788": {
+      "id": "task_72086314f6cdbf2121670788",
+      "taskKey": "4.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 18,
+      "description": "4.3 Make the two directions agree on unrecognized input. Today `_positionStringToNumber` defaults to `0` while `positionNumberToString` defaults to `'before_char'` — that disagreement is what turns a lossy conversion into one that changes the value",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "eade2366e0769fd0b23f131e56981bc5a3633d44b24cd56979e8e12d808fb67a",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_ab9ae49ecf7ae0de8f83af29": {
+      "id": "task_ab9ae49ecf7ae0de8f83af29",
+      "taskKey": "4.4",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 19,
+      "description": "4.4 Put the unknown-input rule to the user: reject, preserve raw, or a sentinel distinguishable from a user-chosen position. Do not pick one unilaterally",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "58582f48ea7e405336482917ffed1cdc84c5bb05a576671c882c264360243ea6",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_bc6fa8129202c912ddfa9dd6": {
+      "id": "task_bc6fa8129202c912ddfa9dd6",
+      "taskKey": "4.5",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 20,
+      "description": "4.5 Whatever rule is chosen, ensure unknown input cannot silently become a value indistinguishable from a deliberate choice",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "c194e880cce5659bd8e47c77fc040a0848c5b0f1500db41b265865cfb1b6c629",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_442f543466056bb3a7312b04": {
+      "id": "task_442f543466056bb3a7312b04",
+      "taskKey": "4.6",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 21,
+      "description": "4.6 Verify round-trip identity for every accepted position value",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "f37f52fd0acde683bec18ac67b1794b17534044188444551f54b71a2f07184d6",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_bdb4829eb1116d8f8adc7071": {
+      "id": "task_bdb4829eb1116d8f8adc7071",
+      "taskKey": "4.7",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "4. Align position behaviour — align before converging implementations"
+      ],
+      "ordinal": 22,
+      "description": "4.7 Only after 4.1-4.6: converge the four implementations onto one. Converging first would silently change behaviour for whichever paths used the discarded three",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "35c78c38106ca32f26c4bafb20674485591b556ca9601ed75287968950c019cb",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_c99a543f7d5289333c51cb45": {
+      "id": "task_c99a543f7d5289333c51cb45",
+      "taskKey": "5.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "5. Do not touch these"
+      ],
+      "ordinal": 23,
+      "description": "5.1 Do not merge `WorldInfoEntryModel` with the compiler's `WorldbookEntry`. AGENTS.md §2 records the split as deliberate — editing-time vs runtime — and merging would leak editing-state intermediates into the runtime contract",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "576531643f71555563f0af20012499c06c0ca1d4c28f3b91c33a73a2be01f8a6",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_d604aba6923300453aa84f29": {
+      "id": "task_d604aba6923300453aa84f29",
+      "taskKey": "5.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "5. Do not touch these"
+      ],
+      "ordinal": 24,
+      "description": "5.2 Do not remove the numeric `id`. AGENTS.md §2 records it as an evaluated retention for JSON round-trip fidelity on the SillyTavern import path, not as legacy residue",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "55fa0925e9b91df4038b60df42e9fc8e4b9bc0284116caf07061795f06016664",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_1dcce7067440555a3a1af7c0": {
+      "id": "task_1dcce7067440555a3a1af7c0",
+      "taskKey": "5.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "5. Do not touch these"
+      ],
+      "ordinal": 25,
+      "description": "5.3 Note but do not fix here: `json['id'] as int?` is a hard cast that crashes a whole-book import when the source has `\"id\": \"5\"`. Separate defect, separate change",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "57a00c67c707b8f918a7683c604676cf4f6fa7ee250b3e915a8bb2a26406b10c",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_51d4820998706d246e5c2761": {
+      "id": "task_51d4820998706d246e5c2761",
+      "taskKey": "6.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "6. Cross-package verification"
+      ],
+      "ordinal": 26,
+      "description": "6.1 `dart analyze`, `dart test` and `dart format --set-exit-if-changed .` in this package. CI does not check this package's formatting, so it must be run locally",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "4b425fa8a4afd10c3beec48aa6067c0bf6dd608c4bd9498ce9647f1c93bbd5c6",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_0cf4705f776968e6ea054e63": {
+      "id": "task_0cf4705f776968e6ea054e63",
+      "taskKey": "6.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "6. Cross-package verification"
+      ],
+      "ordinal": 27,
+      "description": "6.2 `dart analyze` in `starry_character_card_codec` — it depends on this package",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "aea09a7d66e6fa2ed1307bf88f9190f045bf78c0d6ed8b460ae73b2ee2b0c627",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_d35f3883eb4488df9f58ef97": {
+      "id": "task_d35f3883eb4488df9f58ef97",
+      "taskKey": "6.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "6. Cross-package verification"
+      ],
+      "ordinal": 28,
+      "description": "6.3 `dart analyze` in `starry_injection_service` — same",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "3e606aa5e2a9c8dc6bf950204e43728910349225ed34ddbe0d4bd4bed03737f7",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_61386cfd4e5694dfa35fb1c7": {
+      "id": "task_61386cfd4e5694dfa35fb1c7",
+      "taskKey": "6.4",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "6. Cross-package verification"
+      ],
+      "ordinal": 29,
+      "description": "6.4 `flutter analyze` and `flutter test` in `Starry-Flutter-Frontend`",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "1c3f1c1ef0cd8a276032eb1ae2bb22d3ed33acf8ee4eb56fbc82f6aca4b77eda",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_4459bb509a3849b095f61e6f": {
+      "id": "task_4459bb509a3849b095f61e6f",
+      "taskKey": "6.5",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "6. Cross-package verification"
+      ],
+      "ordinal": 30,
+      "description": "6.5 Measure how many real worldbook entries the position change actually moves, rather than assuming the blast radius is small",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "fd9d608fd5a63450a5a4758a04d8e726762d720d784c99b1a6c4b269299b9475",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_21b9aa764295307c2982c3ea": {
+      "id": "task_21b9aa764295307c2982c3ea",
+      "taskKey": "6.6",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "6. Cross-package verification"
+      ],
+      "ordinal": 31,
+      "description": "6.6 Coordinate with the `starry_prompt_compiler` change so both packages land on the same instant basis",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "a98720fb5a42c4b3e47273af05c99c2d4daa6e357f5366ea75f3d7b847a7cee0",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_76a2fdc63b53390dfd9d7068": {
+      "id": "task_76a2fdc63b53390dfd9d7068",
+      "taskKey": "7.1",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "7. Record what was not decided"
+      ],
+      "ordinal": 32,
+      "description": "7.1 Record the unknown-position-input rule as undecided",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "f5bbeba9b7abe206230e10378579233ce122184f6535f92aa6877613d6f79a2d",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_9f263cb14e74bb3bde7392e5": {
+      "id": "task_9f263cb14e74bb3bde7392e5",
+      "taskKey": "7.2",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "7. Record what was not decided"
+      ],
+      "ordinal": 33,
+      "description": "7.2 Record that entries already collapsed to `0` are indistinguishable from entries the user genuinely set to `0`, so no automated repair can be correct",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "572fdeb69db7d5093684e0799491eb30ad0a1605c873f62c1bb72e2f1520717d",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_0846f124ec62b397a66fa02a": {
+      "id": "task_0846f124ec62b397a66fa02a",
+      "taskKey": "7.3",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "7. Record what was not decided"
+      ],
+      "ordinal": 34,
+      "description": "7.3 Record whether any compiler alias should deliberately not be recognized here",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "1cf7b915ca8c8b70a876cf1fa294afa9ae767f83ab01b9e4617feff1a6cf959d",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_7bb2337d8648d9b0b34a1599": {
+      "id": "task_7bb2337d8648d9b0b34a1599",
+      "taskKey": "7.4",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "7. Record what was not decided"
+      ],
+      "ordinal": 35,
+      "description": "7.4 Record that rows already written in local time are not migrated and their originating zone was never stored",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "5dfd76373f0791a45758555882a732db2c3ccfdebb4c6ccd812a0ab24203acb6",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_c172e340e10635c6b2b58b87": {
+      "id": "task_c172e340e10635c6b2b58b87",
+      "taskKey": "7.5",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "7. Record what was not decided"
+      ],
+      "ordinal": 36,
+      "description": "7.5 Record whether the unify-before-extract ordering should be enforced mechanically across both packages",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "436fc6c05603c45c9f9018bba5cd36f5f8913520749cc54d378d33842d29d596",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    },
+    "task_cb8d8ffcb250a7b6d5e99b4a": {
+      "id": "task_cb8d8ffcb250a7b6d5e99b4a",
+      "taskKey": "7.6",
+      "file": "openspec/changes/unify-instant-basis-and-position-parsing/tasks.md",
+      "sectionPath": [
+        "7. Record what was not decided"
+      ],
+      "ordinal": 37,
+      "description": "7.6 Do not resolve 7.1-7.5 unilaterally; they are for the user",
+      "sourceClaim": "pending",
+      "sourceFingerprint": "c866ed9615986f56b6f59c379cce5664fce2000611ca2e4cedcac80bc0cd4f97",
+      "state": "pending",
+      "evidence": [],
+      "evidenceCorrections": [],
+      "reconciliation": "matched",
+      "updatedAt": "2026-09-19T21:04:30.307Z"
+    }
+  },
+  "staleTaskIds": [],
+  "diagnostics": []
+}
