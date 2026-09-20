@@ -50,7 +50,6 @@ Non-Goals:
   editing-state intermediates leak into the runtime contract.
 - Removing the numeric `id`. §2 records this as an evaluated, deliberate retention for JSON
   round-trip fidelity on the SillyTavern import path — not legacy residue.
-- Deciding what unrecognized position input should do. Recorded, not taken.
 - Migrating stored data for either defect.
 
 ## Decisions
@@ -70,20 +69,30 @@ pinning each decision, then converge the implementations.
 that currently work; widening this package is additive. If any alias should *not* be recognized
 here, that becomes a recorded decision rather than a table that was simply never updated.
 
-**Decision: do not choose the unknown-input rule.** The candidates — reject loudly, preserve the
-raw value, or default to a documented sentinel distinguishable from a user choice — have
-different consequences for existing data, and the choice belongs to the user. What this change
-does commit to: whatever the rule is, both directions follow it, and it is not "silently become
-`0` while looking like a deliberate position".
+**Decision (user-authorized, 2026-09-20): unrecognized position input is REJECTED at the
+parse/import boundary, not silently coerced.** At the `fromJson` boundary an unknown position
+string — and a numeric code outside `0..3` — raises a typed, diagnosable
+`InvalidWorldInfoPositionException` instead of collapsing to `before_char`. There is no sentinel,
+no preservation of the raw token, and no silent default. The adapter layer maps known aliases
+(and the canonical 0..3 numeric codes) only; an unknown value still fails. Rationale: no legacy
+external contract needs preserving, and keeping an unknown value — or a sentinel — would push
+illegal state into the domain model where it is indistinguishable from a position the caller
+deliberately chose, creating new compatibility debt. Both directions now follow the SAME rule
+(the parser throws on an unrecognized string; the formatter throws on an out-of-range code), which
+removes the `0` vs `'before_char'` disagreement that turned a lossy conversion into a
+value-changing one. Alternatives considered and rejected: preserve the raw value (keeps illegal
+state in the model); a distinguishable sentinel (new compatibility debt, no caller needs it).
 
 **Decision: fix the round-trip before touching call sites.** Identity is the property the tests
 can pin. Once round-trip holds, converging the implementations is verifiable.
 
 ## Risks / Trade-offs
 
-- **Data that currently resolves to `0` starts resolving differently.** → That is the fix; some
-  entries will move to where they were always meant to be. Users with data affected by the old
-  collapse need to know, which is why the unknown-input rule is theirs to pick.
+- **Data that currently resolves to `0` starts to fail at import instead of silently landing.** →
+  That is the intended behaviour change: an unrecognized position now surfaces as a diagnosable
+  structured error at the boundary rather than being silently mis-positioned. Downstream hosts
+  that already pass a valid 0..3 code (or a recognized alias) are unaffected. `codec` and
+  `injection_service` were re-analyzed clean against this change.
 - **Widening the alias table changes import results.** → Only for input that currently fails
   silently. Named in tasks as something to measure rather than assume.
 - **Downstream packages depend on the current behaviour.** → `codec` and `injection_service`
@@ -98,16 +107,14 @@ can pin. Once round-trip holds, converging the implementations is verifiable.
 1. Add failing-capable tests: a non-UTC instant; position `7`, `>= 4`, and a negative.
 2. Confirm they fail.
 3. Normalize the six instant sites to UTC.
-4. Align the four position parsers' behaviour — alias table, trimming, casing — leaving the
-   unknown-input rule as the one open decision.
+4. Align the four position parsers' behaviour — alias table, trimming, casing.
 5. Verify round-trip identity.
-6. Only then converge implementations and, separately, consider a shared instant helper.
+6. Converge the parser and formatter onto one canonical table (single source of truth), with the
+   unknown-input rule now decided as structured rejection at the boundary.
 7. Verify in `codec`, `injection_service` and the host application.
 
 ## Open Questions
 
-- **What should unrecognized position input do?** Reject, preserve raw, or a distinguishable
-  sentinel. Not decided here.
 - **What happens to entries already collapsed to `0`?** They are indistinguishable from entries
   the user genuinely set to `0`, so no automated repair can be correct.
 - **Should any of the compiler's 8 aliases deliberately not be recognized here?**
