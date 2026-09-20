@@ -5,61 +5,128 @@ import 'dart:math';
 
 /// Position conversion utilities.
 ///
-/// [positionNumberToString] is exported for hosts that persist the numeric
-/// form; the inverse stays private because the only caller is this file's own
-/// [WorldInfoEntryModel.fromJson].
+/// A world-info position is one of four codes in 0..3. This package owns one
+/// interpretation of it, shared by the inbound adapter
+/// ([_positionStringToNumber]) and the outbound formatter
+/// ([positionNumberToString]):
 ///
-/// The textual parser trims and lower-cases before matching, and accepts the
+///   * 0 -> `before_char`
+///   * 1 -> `after_char`
+///   * 2 -> `before_example`
+///   * 3 -> `after_example`
+///
+/// The inbound adapter trims and lower-cases before matching, and accepts the
 /// same spelling variants as starry_prompt_compiler's
-/// worldInfoPositionFromString for every position this package's 0..3
-/// numeric scheme can represent. Before this alignment,  after_char and
-/// After_Char both silently became efore_char.
+/// `worldInfoPositionFromString` for every position this 0..3 scheme can
+/// represent. It deliberately does NOT recognize the compiler's other
+/// placements (`at_depth`/`atdepth`, `outlet`, `antop`/`anbottom`,
+/// `before_author_note`/`after_author_note`): this package reserves no code
+/// for them, so there is nothing to map them onto.
 ///
-/// Deliberately NOT accepted here: t_depth / tdepth, outlet,
-/// ntop / efore_author_note, nbottom / fter_author_note. The
-/// compiler recognizes all six, but this package encodes position as an int in
-/// 0..3 and reserves no code for any of them, so there is nothing to map them
-/// onto. Widening the numeric scheme is a larger change than aligning the
-/// spellings and is not attempted here.
+/// Unknown input is rejected loudly rather than coerced. At the parse/import
+/// boundary an unrecognized position string, or a numeric code outside 0..3,
+/// throws [InvalidWorldInfoPositionException] instead of collapsing to
+/// `before_char`. This is the user's authorized decision for change
+/// `unify-instant-basis-and-position-parsing` (tasks 4.3-4.5): there is no
+/// legacy external contract to preserve, and keeping an unknown value -- or a
+/// sentinel -- would push illegal state into the domain model that is
+/// indistinguishable from a position the caller deliberately chose. The
+/// adapter layer maps known aliases only; an unknown value still fails.
+
+/// Canonical JSON spelling of each position code, indexed by code (0..3).
 ///
-/// Unknown input still collapses to `0`, which is indistinguishable from a
-/// caller who deliberately chose `before_char`. That is a real defect and it
-/// is deliberately NOT repaired here: the replacement rule (reject / preserve
-/// raw / distinguishable sentinel) changes the public contract and is the
-/// user's decision. See tasks 4.3-4.5 and 7.1-7.2 of the
-/// `unify-instant-basis-and-position-parsing` change.
-int _positionStringToNumber(String? pos) {
-  switch (pos?.trim().toLowerCase()) {
-    case 'after':
-    case 'after_char':
-    case 'afterchardefs':
-      return 1;
-    case 'before_example':
-    case 'emtop':
-      return 2;
-    case 'after_example':
-    case 'embottom':
-      return 3;
-    case 'before':
-    case 'before_char':
-    case 'beforechardefs':
-      return 0;
-    default:
-      return 0; // before_char
-  }
+/// Single source of truth shared by the inbound adapter
+/// ([_positionStringToNumber]) and the outbound formatter
+/// ([positionNumberToString]). Keeping both directions on this list guarantees
+/// a value read in is a value written back -- round-trip identity.
+const List<String> _positionCanonicalNames = <String>[
+  'before_char', // 0
+  'after_char', // 1
+  'before_example', // 2
+  'after_example', // 3
+];
+
+/// Spelling variants the inbound adapter accepts, as already-trimmed,
+/// lower-cased tokens mapped onto a 0..3 code.
+///
+/// Includes the canonical spellings plus the aliases SillyTavern and the
+/// compiler emit. Anything absent from this table -- including the compiler's
+/// un-encodable placements (`at_depth`, `outlet`, `antop`, ...) -- is rejected
+/// by [InvalidWorldInfoPositionException] rather than coerced.
+const Map<String, int> _positionAliases = <String, int>{
+  // before_char (0)
+  'before': 0,
+  'before_char': 0,
+  'beforechardefs': 0,
+  // after_char (1)
+  'after': 1,
+  'after_char': 1,
+  'afterchardefs': 1,
+  // before_example (2)
+  'before_example': 2,
+  'emtop': 2,
+  // after_example (3)
+  'after_example': 3,
+  'embottom': 3,
+};
+
+/// Thrown when a world-info `position` at the parse/import boundary is not a
+/// recognized position.
+///
+/// The adapter layer maps known spelling variants onto the 0..3 scheme; a
+/// string it does not recognize, or a numeric code outside 0..3, raises this
+/// instead of being coerced to `before_char`. It carries the offending
+/// [rawValue] and the accepted spelling set so an importer can diagnose and
+/// surface the offending entry rather than silently mis-positioning it.
+final class InvalidWorldInfoPositionException implements Exception {
+  InvalidWorldInfoPositionException({required this.rawValue});
+
+  /// The unrecognized value exactly as it arrived from JSON.
+  final Object rawValue;
+
+  /// The spelling variants this package accepts, for diagnostics.
+  List<String> get acceptedSpellings =>
+      _positionAliases.keys.toList(growable: false);
+
+  @override
+  String toString() =>
+      'InvalidWorldInfoPositionException: unrecognized world-info position '
+      '"$rawValue". Accepted spellings: ${acceptedSpellings.join(', ')}, '
+      'or a numeric code in 0..3.';
 }
 
-String positionNumberToString(int pos) {
-  switch (pos) {
-    case 1:
-      return 'after_char';
-    case 2:
-      return 'before_example';
-    case 3:
-      return 'after_example';
-    default:
-      return 'before_char';
+/// Adapter: maps a position string from a foreign book onto a 0..3 code.
+///
+/// Trims and lower-cases, then consults [_positionAliases]. An unrecognized
+/// token throws [InvalidWorldInfoPositionException] rather than silently
+/// collapsing to `before_char`, so an illegal value can never be mistaken for
+/// a position the caller deliberately chose.
+int _positionStringToNumber(String? pos) {
+  final token = pos?.trim().toLowerCase();
+  final code = token == null ? null : _positionAliases[token];
+  if (code == null) {
+    throw InvalidWorldInfoPositionException(rawValue: pos ?? '');
   }
+  return code;
+}
+
+/// Asserts a coerced numeric position is within the 0..3 scheme, rejecting
+/// anything outside it rather than coercing it to `before_char`.
+int _requirePositionCode(int code, Object rawValue) {
+  if (code < 0 || code >= _positionCanonicalNames.length) {
+    throw InvalidWorldInfoPositionException(rawValue: rawValue);
+  }
+  return code;
+}
+
+/// Formatter: renders a 0..3 position code as its canonical JSON spelling.
+///
+/// Pulls from [_positionCanonicalNames], the same table the inbound adapter
+/// recognizes, so a round trip is identity. A code outside 0..3 throws
+/// [InvalidWorldInfoPositionException] rather than printing `before_char` for
+/// a value that was never a deliberate choice.
+String positionNumberToString(int pos) {
+  return _positionCanonicalNames[_requirePositionCode(pos, pos)];
 }
 
 const Object _vectorizedNoChange = Object();
@@ -231,12 +298,23 @@ class WorldInfoEntryModel {
     final extensions = _coerceJsonMap(json['extensions']);
     final stExtra = _coerceJsonMap(extensions?['st_extra']);
 
-    // Position conversion
+    // Position conversion. The inbound adapter rejects unknown spellings and
+    // out-of-range codes loudly (see [InvalidWorldInfoPositionException]);
+    // only an absent position defaults to `before_char`.
     final positionRaw = json['position'];
-    final positionStr = positionRaw is String ? positionRaw : null;
-    final positionNum = positionStr != null
-        ? _positionStringToNumber(positionStr)
-        : (_coerceIntOrNull(positionRaw) ?? 0);
+    final int positionNum;
+    if (positionRaw is String) {
+      positionNum = _positionStringToNumber(positionRaw);
+    } else if (positionRaw == null) {
+      positionNum = 0;
+    } else {
+      final coerced = _coerceIntOrNull(positionRaw);
+      if (coerced == null) {
+        positionNum = 0;
+      } else {
+        positionNum = _requirePositionCode(coerced, positionRaw as Object);
+      }
+    }
 
     return WorldInfoEntryModel(
       id: json['id'] as int?,

@@ -3,24 +3,23 @@ import 'package:test/test.dart';
 
 /// Position round-trip guard for `WorldInfoEntryModel`.
 ///
-/// This package converts position in two directions with two different
-/// defaults: the textual parser falls back to `0` and the numeric formatter
-/// falls back to `'before_char'`. That pair is what turns a lossy conversion
-/// into one that silently CHANGES a value — an entry authored at any position
-/// this table does not recognize comes back as `before_char`.
+/// The user's authorized decision (change
+/// `unify-instant-basis-and-position-parsing`, tasks 4.3-4.5) is: at the
+/// parse/import boundary an unknown or unrecognized position string is
+/// EXPLICITLY REJECTED with a diagnosable structured error
+/// ([InvalidWorldInfoPositionException]). There is no silent fallback to
+/// `before_char`, no sentinel, and no preservation of the raw token. The
+/// adapter layer maps known aliases only; an unknown value still fails.
 ///
-/// Measured before the spelling alignment, via the public JSON surface:
-///   ' after_char'  -> 0 -> 'before_char'
-///   'After_Char'   -> 0 -> 'before_char'
-///   'at_depth'     -> 0 -> 'before_char'
-///   7 / 4 / 5 / -1 -> preserved as the int, but formatted 'before_char'
+/// Measured before this change, via the public JSON surface:
+///   'at_depth'     -> 0 -> 'before_char'   (silently collapsed)
+///   7 / 4 / 5 / -1 -> kept as the int, but formatted 'before_char'
 ///
-/// The whitespace and letter-case cases are fixed and asserted green below.
-/// The out-of-range numeric cases are asserted as CHARACTERISED, not as
-/// correct: the rule for unrecognized input is a contract decision reserved
-/// for the user (tasks 4.3-4.5), so these tests pin today's behaviour so that
-/// whichever rule is chosen, the change shows up as a test diff rather than
-/// silently.
+/// Both directions now follow the same rule: known input round-trips, unknown
+/// input throws. These tests pin the positive path (canonical spellings,
+/// aliases, whitespace/case normalization, in-range ints) and the negative path
+/// (unknown strings and out-of-range ints raise the structured exception, never
+/// a silent 0).
 void main() {
   WorldInfoEntryModel parsePosition(Object? raw) =>
       WorldInfoEntryModel.fromJson(<String, dynamic>{
@@ -49,7 +48,8 @@ void main() {
   });
 
   group('textual position: whitespace and case are normalized', () {
-    // Each of these silently became 'before_char' before the alignment.
+    // These silently became 'before_char' before the alignment; now they map
+    // to the correct canonical spelling and round-trip.
     const variants = <String, String>{
       ' after_char': 'after_char',
       'after_char ': 'after_char',
@@ -72,8 +72,8 @@ void main() {
   group('textual position: compiler spelling variants are accepted', () {
     // These are the aliases `worldInfoPositionFromString` accepts in
     // starry_prompt_compiler AND that this package's 0..3 scheme can
-    // represent. Accepting them here removes a silent divergence between the
-    // two packages for the same input string.
+    // represent. Accepting them here keeps the two packages in agreement for
+    // the same input string.
     const aliases = <String, String>{
       'after': 'after_char',
       'afterchardefs': 'after_char',
@@ -88,28 +88,6 @@ void main() {
         expect(roundTrip(input), expected);
       });
     });
-  });
-
-  group('positions the compiler knows but this scheme cannot encode', () {
-    // Not a defect being asserted as correct — a boundary being recorded.
-    // This package stores position as an int in 0..3 with no code for any of
-    // these, so there is nothing to map them onto. They collapse to
-    // before_char, and that is visible here rather than hidden.
-    const unrepresentable = <String>[
-      'at_depth',
-      'atdepth',
-      'outlet',
-      'antop',
-      'anbottom',
-      'before_author_note',
-      'after_author_note',
-    ];
-
-    for (final name in unrepresentable) {
-      test('"$name" collapses to before_char (no numeric code exists)', () {
-        expect(roundTrip(name), 'before_char');
-      });
-    }
   });
 
   group('numeric position: in-range values round-trip', () {
@@ -128,25 +106,105 @@ void main() {
     });
   });
 
-  group('numeric position: out-of-range is CHARACTERISED, not endorsed', () {
-    // The int survives on the model, but the serialized form reports
-    // before_char, so a reader of the JSON cannot tell 7 from 0. Pinned so the
-    // eventual unknown-input decision cannot land silently.
+  group('numeric position: absent field defaults to before_char', () {
+    test('a missing `position` parses to 0 (before_char)', () {
+      final model = WorldInfoEntryModel.fromJson(<String, dynamic>{
+        'uid': 1,
+        'key': <String>['k'],
+        'content': 'c',
+      });
+      expect(model.position, 0);
+      expect(model.toJson()['position'], 'before_char');
+    });
+  });
+
+  group(
+    'NEGATIVE: positions the compiler knows but this scheme cannot encode',
+    () {
+      // Previously these silently collapsed to 'before_char'. Under the
+      // authorized reject rule they raise [InvalidWorldInfoPositionException] at
+      // the parse boundary rather than being mistaken for a deliberate position.
+      const unrepresentable = <String>[
+        'at_depth',
+        'atdepth',
+        'outlet',
+        'antop',
+        'anbottom',
+        'before_author_note',
+        'after_author_note',
+        'not_a_position',
+        '',
+        '   ',
+      ];
+
+      for (final name in unrepresentable) {
+        test('"$name" rejects with InvalidWorldInfoPositionException', () {
+          expect(
+            () => parsePosition(name),
+            throwsA(isA<InvalidWorldInfoPositionException>()),
+          );
+        });
+      }
+    },
+  );
+
+  group('NEGATIVE: out-of-range numeric positions are rejected', () {
+    // The int no longer survives on the model as a silently-mis-positioned
+    // value; the parse boundary throws instead.
     for (final value in <int>[4, 5, 7, -1, -5]) {
-      test('$value keeps its int but serializes as before_char', () {
+      test('$value rejects with InvalidWorldInfoPositionException', () {
         expect(
-          parsePosition(value).position,
-          value,
-          reason: 'the numeric field itself is preserved',
-        );
-        expect(
-          roundTrip(value),
-          'before_char',
-          reason:
-              'today every out-of-range int formats as before_char, making it '
-              'indistinguishable from a deliberate 0; see tasks 4.3-4.5',
+          () => parsePosition(value),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
         );
       });
     }
+  });
+
+  group('NEGATIVE: numeric strings are not a recognized spelling', () {
+    // "1" is not in the adapter's alias table; it is not silently read as the
+    // int 1. A real position arrives as a numeric int or a recognized spelling.
+    for (final value in <String>['0', '1', '2', '3', '4']) {
+      test('"$value" rejects with InvalidWorldInfoPositionException', () {
+        expect(
+          () => parsePosition(value),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
+      });
+    }
+  });
+
+  group('InvalidWorldInfoPositionException is structured and diagnosable', () {
+    test('carries the raw value and an accepted-spelling list', () {
+      late InvalidWorldInfoPositionException thrown;
+      try {
+        parsePosition('at_depth');
+      } on InvalidWorldInfoPositionException catch (e) {
+        thrown = e;
+      }
+      expect(thrown.rawValue, 'at_depth');
+      expect(thrown.acceptedSpellings, contains('before_char'));
+      expect(thrown.acceptedSpellings, contains('after_char'));
+      expect(thrown.acceptedSpellings, isNot(contains('at_depth')));
+      expect(thrown.toString(), contains('at_depth'));
+      expect(thrown.toString(), contains('0..3'));
+    });
+
+    test(
+      'formatter also rejects an out-of-range code (one model, both ways)',
+      () {
+        expect(
+          () => positionNumberToString(7),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
+        expect(
+          () => positionNumberToString(-1),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
+        // The accepted codes still format.
+        expect(positionNumberToString(0), 'before_char');
+        expect(positionNumberToString(3), 'after_example');
+      },
+    );
   });
 }
