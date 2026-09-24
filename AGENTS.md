@@ -18,7 +18,7 @@ Starry 的领域实体层。**纯 Dart,宿主无关**:无 Flutter、无 Riverpod
 ## 2. 两套世界书模型是有意为之
 
 本包的 `WorldInfoEntryModel`(`world_book_models.dart:159`)与 compiler 的
-`WorldbookEntry`(`Starry-Prompt-Compiler/lib/src/models/worldbook_entities.dart:120`)
+`WorldbookEntry`(`starry_prompt_compiler/lib/src/models/worldbook_entities.dart:120`)
 字段高度重合(38 vs 43 个字段,30 个同名同类型),**但不要直接合并**:
 
 - 本包那套是**编辑态**模型——服务于草稿、表单、增删改。
@@ -71,7 +71,7 @@ dart format --set-exit-if-changed .
 ```
 
 三条当前全绿(无 issue、39 用例全过、14 文件 0 changed；前提是本仓的 format 改动已提交)。
-CI 不检查本包格式(详见 `Starry-Prompt-Compiler/AGENTS.md` 第 4 节),
+CI 不检查本包格式(详见 `starry_prompt_compiler/AGENTS.md` 第 4 节),
 提交前自己跑。
 
 本包被 codec 与 injection_service 依赖,改公开类型后至少在这两个包跑一次
