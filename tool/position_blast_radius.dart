@@ -97,14 +97,15 @@ void main() {
   // ignore: avoid_print
   print('SYNTHETIC position blast-radius measurement (task 6.5)');
   // ignore: avoid_print
-  print('corpus scale: $total entries (deterministic, documented distribution)');
+  print(
+    'corpus scale: $total entries (deterministic, documented distribution)',
+  );
   // ignore: avoid_print
   print('accepted + round-trip : $acceptedRoundTrips');
   // ignore: avoid_print
   print('rejected (moved)      : $moved');
   // ignore: avoid_print
-  print(
-      'moved share           : ${(moved / total * 100).toStringAsFixed(2)}%');
+  print('moved share           : ${(moved / total * 100).toStringAsFixed(2)}%');
   // ignore: avoid_print
   print('silent failures       : $silentFailures');
   // ignore: avoid_print
