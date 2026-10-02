@@ -13,7 +13,7 @@ void main() {
         keys: const ['hi', 'hello'],
         secondaryKeys: const ['greet'],
         enabled: true,
-        position: 1,
+        position: 'after_char',
         role: 2,
         order: 5,
         depth: 3,

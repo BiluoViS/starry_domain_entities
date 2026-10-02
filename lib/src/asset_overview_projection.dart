@@ -269,7 +269,7 @@ final class WorldbookOverviewEntryPlacement {
     required this.insertionOrder,
   });
 
-  final int position;
+  final String position;
   final int role;
   final int order;
   final int depth;

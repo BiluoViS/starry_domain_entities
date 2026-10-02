@@ -98,7 +98,7 @@ void main() {
         secondaryKeys: <String>[],
       ),
       placement: const WorldbookOverviewEntryPlacement(
-        position: 0,
+        position: 'before_char',
         role: 0,
         order: 0,
         depth: 0,

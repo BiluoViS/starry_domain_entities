@@ -69,7 +69,7 @@ void main() {
       final model = entryWith(pos);
       // A value is only truly accepted if it round-trips to a known spelling.
       final out = model.toJson()['position'];
-      if (positionNumberToString(model.position) != out) silentFailures++;
+      if (model.position != out) silentFailures++;
       acceptedRoundTrips++;
     } on InvalidWorldInfoPositionException {
       silentFailures++;

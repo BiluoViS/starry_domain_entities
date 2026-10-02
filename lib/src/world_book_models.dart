@@ -5,135 +5,150 @@ import 'dart:math';
 
 /// Position conversion utilities.
 ///
-/// A world-info position is one of four codes in 0..3. This package owns one
-/// interpretation of it, shared by the inbound adapter
-/// ([_positionStringToNumber]) and the outbound formatter
-/// ([positionNumberToString]):
+/// A world-info position is a canonical [String] spelling. This package owns
+/// one interpretation of it, shared by the inbound adapter
+/// ([_positionToCanonical]) and the outbound serializer (identity: the field
+/// is already canonical):
 ///
-///   * 0 -> `before_char`
-///   * 1 -> `after_char`
-///   * 2 -> `before_example`
-///   * 3 -> `after_example`
+///   * `before_char`
+///   * `after_char`
+///   * `before_example`
+///   * `after_example`
+///   * `before_author_note`
+///   * `after_author_note`
+///   * `at_depth`
+///   * `outlet`
 ///
-/// The inbound adapter trims and lower-cases before matching, and accepts the
-/// same spelling variants as starry_prompt_compiler's
-/// `worldInfoPositionFromString` for every position this 0..3 scheme can
-/// represent. It deliberately does NOT recognize the compiler's other
-/// placements (`at_depth`/`atdepth`, `outlet`, `antop`/`anbottom`,
-/// `before_author_note`/`after_author_note`): this package reserves no code
-/// for them, so there is nothing to map them onto.
+/// These are the full set the prompt compiler can execute (see
+/// `starry_prompt_compiler`'s `WorldInfoPosition` enum). The inbound adapter
+/// trims and lower-cases before matching, and accepts the same spelling
+/// variants as the compiler's `worldInfoPositionFromString` for every position.
 ///
 /// Unknown input is rejected loudly rather than coerced. At the parse/import
-/// boundary an unrecognized position string, or a numeric code outside 0..3,
-/// throws [InvalidWorldInfoPositionException] instead of collapsing to
-/// `before_char`. This is the user's authorized decision for change
-/// `unify-instant-basis-and-position-parsing` (tasks 4.3-4.5): there is no
-/// legacy external contract to preserve, and keeping an unknown value -- or a
-/// sentinel -- would push illegal state into the domain model that is
-/// indistinguishable from a position the caller deliberately chose. The
-/// adapter layer maps known aliases only; an unknown value still fails.
+/// boundary an unrecognized position string, or a numeric code outside the
+/// ST-supported 0..7 range, throws [InvalidWorldInfoPositionException] instead
+/// of collapsing to `before_char`.
 ///
-/// The accepted JSON shapes are deliberately narrow: `null` (defaults to
-/// `before_char`), a recognized spelling [String], or an `int` code in 0..3.
-/// A number that JSON delivered as a `double` -- even a whole-number `2.0`, a
-/// fractional value (`1.7`), or NaN/Infinity -- is rejected rather than treated
-/// as a code; a `bool`, a `List`, a `Map`, or any other object is likewise
-/// rejected rather than stringified into a sentinel 0.
+/// The accepted JSON shapes are: `null` (defaults to `before_char`), a
+/// recognized position spelling [String], or an ST numeric code `int` (0..7).
+/// A `double` (even a whole-number `2.0`), a `bool`, a `List`, a `Map`, or
+/// any other object is rejected rather than stringified into a sentinel.
 
-/// Canonical JSON spelling of each position code, indexed by code (0..3).
+/// The eight canonical position spellings, in declaration order.
 ///
-/// Single source of truth shared by the inbound adapter
-/// ([_positionStringToNumber]) and the outbound formatter
-/// ([positionNumberToString]). Keeping both directions on this list guarantees
-/// a value read in is a value written back -- round-trip identity.
-const List<String> _positionCanonicalNames = <String>[
-  'before_char', // 0
-  'after_char', // 1
-  'before_example', // 2
-  'after_example', // 3
+/// Single source of truth. The inbound adapter ([_positionToCanonical]) maps
+/// every recognized spelling variant onto one of these; [toJson] writes the
+/// field verbatim, so a value read in is a value written back.
+const List<String> kWorldInfoPositions = <String>[
+  'before_char',
+  'after_char',
+  'before_example',
+  'after_example',
+  'before_author_note',
+  'after_author_note',
+  'at_depth',
+  'outlet',
 ];
 
 /// Spelling variants the inbound adapter accepts, as already-trimmed,
-/// lower-cased tokens mapped onto a 0..3 code.
+/// lower-cased tokens mapped onto a canonical position spelling.
 ///
 /// Includes the canonical spellings plus the aliases SillyTavern and the
-/// compiler emit. Anything absent from this table -- including the compiler's
-/// un-encodable placements (`at_depth`, `outlet`, `antop`, ...) -- is rejected
-/// by [InvalidWorldInfoPositionException] rather than coerced.
-const Map<String, int> _positionAliases = <String, int>{
-  // before_char (0)
-  'before': 0,
-  'before_char': 0,
-  'beforechardefs': 0,
-  // after_char (1)
-  'after': 1,
-  'after_char': 1,
-  'afterchardefs': 1,
-  // before_example (2)
-  'before_example': 2,
-  'emtop': 2,
-  // after_example (3)
-  'after_example': 3,
-  'embottom': 3,
+/// compiler emit. Anything absent from this table is rejected by
+/// [InvalidWorldInfoPositionException] rather than coerced.
+const Map<String, String> _positionAliases = <String, String>{
+  // before_char
+  'before': 'before_char',
+  'before_char': 'before_char',
+  'beforechardefs': 'before_char',
+  // after_char
+  'after': 'after_char',
+  'after_char': 'after_char',
+  'afterchardefs': 'after_char',
+  // before_example (emTop)
+  'before_example': 'before_example',
+  'emtop': 'before_example',
+  // after_example (emBottom)
+  'after_example': 'after_example',
+  'embottom': 'after_example',
+  // before_author_note (anTop)
+  'before_author_note': 'before_author_note',
+  'antop': 'before_author_note',
+  // after_author_note (anBottom)
+  'after_author_note': 'after_author_note',
+  'anbottom': 'after_author_note',
+  // at_depth
+  'at_depth': 'at_depth',
+  'atdepth': 'at_depth',
+  // outlet
+  'outlet': 'outlet',
+};
+
+/// ST numeric position codes mapped to canonical spelling.
+///
+/// Source: SillyTavern official `world_info_position` enum,
+/// public/scripts/world-info.js (commit 37943ea4, release branch).
+///   0=before_char, 1=after_char,
+///   2=before_author_note (ANTop), 3=after_author_note (ANBottom),
+///   4=at_depth (atDepth),
+///   5=before_example (EMTop), 6=after_example (EMBottom),
+///   7=outlet.
+const Map<int, String> _stPositionCodes = <int, String>{
+  0: 'before_char',
+  1: 'after_char',
+  2: 'before_author_note',
+  3: 'after_author_note',
+  4: 'at_depth',
+  5: 'before_example',
+  6: 'after_example',
+  7: 'outlet',
 };
 
 /// Thrown when a world-info `position` at the parse/import boundary is not a
 /// recognized position.
-///
-/// The adapter layer maps known spelling variants onto the 0..3 scheme; a
-/// string it does not recognize, or a numeric code outside 0..3, raises this
-/// instead of being coerced to `before_char`. It carries the offending
-/// [rawValue] and the accepted spelling set so an importer can diagnose and
-/// surface the offending entry rather than silently mis-positioning it.
 final class InvalidWorldInfoPositionException implements Exception {
   InvalidWorldInfoPositionException({required this.rawValue});
 
   /// The unrecognized value exactly as it arrived from JSON.
   final Object rawValue;
 
-  /// The spelling variants this package accepts, for diagnostics.
-  List<String> get acceptedSpellings =>
-      _positionAliases.keys.toList(growable: false);
+  /// The canonical position spellings this package accepts, for diagnostics.
+  List<String> get acceptedSpellings => kWorldInfoPositions;
 
   @override
   String toString() =>
       'InvalidWorldInfoPositionException: unrecognized world-info position '
       '"$rawValue". Accepted spellings: ${acceptedSpellings.join(', ')}, '
-      'or a numeric code in 0..3.';
+      'or an ST numeric code 0..7.';
 }
 
-/// Adapter: maps a position string from a foreign book onto a 0..3 code.
+/// Adapter: maps any recognized position input onto a canonical spelling.
 ///
-/// Trims and lower-cases, then consults [_positionAliases]. An unrecognized
-/// token throws [InvalidWorldInfoPositionException] rather than silently
-/// collapsing to `before_char`, so an illegal value can never be mistaken for
-/// a position the caller deliberately chose.
-int _positionStringToNumber(String? pos) {
-  final token = pos?.trim().toLowerCase();
-  final code = token == null ? null : _positionAliases[token];
-  if (code == null) {
-    throw InvalidWorldInfoPositionException(rawValue: pos ?? '');
-  }
-  return code;
-}
+/// Accepts a recognized spelling [String] (trimmed + lower-cased) or an ST
+/// numeric code [int] (0..7). An unrecognized token or out-of-range code
+/// throws [InvalidWorldInfoPositionException] rather than silently collapsing
+/// to `before_char`.
+String _positionToCanonical(Object? raw) {
+  if (raw == null) return 'before_char';
 
-/// Asserts a coerced numeric position is within the 0..3 scheme, rejecting
-/// anything outside it rather than coercing it to `before_char`.
-int _requirePositionCode(int code, Object rawValue) {
-  if (code < 0 || code >= _positionCanonicalNames.length) {
-    throw InvalidWorldInfoPositionException(rawValue: rawValue);
+  if (raw is String) {
+    final token = raw.trim().toLowerCase();
+    final canonical = _positionAliases[token];
+    if (canonical == null) {
+      throw InvalidWorldInfoPositionException(rawValue: raw);
+    }
+    return canonical;
   }
-  return code;
-}
 
-/// Formatter: renders a 0..3 position code as its canonical JSON spelling.
-///
-/// Pulls from [_positionCanonicalNames], the same table the inbound adapter
-/// recognizes, so a round trip is identity. A code outside 0..3 throws
-/// [InvalidWorldInfoPositionException] rather than printing `before_char` for
-/// a value that was never a deliberate choice.
-String positionNumberToString(int pos) {
-  return _positionCanonicalNames[_requirePositionCode(pos, pos)];
+  if (raw is int) {
+    final canonical = _stPositionCodes[raw];
+    if (canonical == null) {
+      throw InvalidWorldInfoPositionException(rawValue: raw);
+    }
+    return canonical;
+  }
+
+  throw InvalidWorldInfoPositionException(rawValue: raw);
 }
 
 const Object _vectorizedNoChange = Object();
@@ -374,7 +389,7 @@ class WorldInfoEntryModel {
     this.keys = const [],
     this.secondaryKeys = const [],
     this.enabled = true,
-    this.position = 0,
+    this.position = 'before_char',
     this.role = 0,
     this.order = 0,
     this.depth = 0,
@@ -397,6 +412,7 @@ class WorldInfoEntryModel {
     this.excludeRecursion = false,
     this.delayUntilRecursion = false,
     this.automationId = '',
+    this.outletName = '',
     this.addMemo = false,
     this.characterFilter,
     this.scanDepth,
@@ -412,24 +428,12 @@ class WorldInfoEntryModel {
     final extensions = _coerceJsonMap(json['extensions']);
     final stExtra = _coerceJsonMap(extensions?['st_extra']);
 
-    // Position conversion. The inbound adapter accepts only an absent value
-    // (defaults to `before_char`), a recognized position spelling, or an `int`
-    // code in 0..3. A JSON number that arrived as a double -- even a
-    // whole-number `2.0`, a fractional value, or NaN/Infinity -- is rejected,
-    // as is a bool or a List/Map, loudly (see
-    // [InvalidWorldInfoPositionException]) rather than being stringified and
-    // collapsed to `before_char`.
+    // Position: null defaults to `before_char`; a recognized spelling String
+    // or an ST numeric code int (0..7) is mapped to its canonical form.
+    // Anything else (double, bool, List, Map, unrecognized string) is
+    // rejected loudly (see [InvalidWorldInfoPositionException]).
     final positionRaw = json['position'];
-    final int positionNum;
-    if (positionRaw == null) {
-      positionNum = 0;
-    } else if (positionRaw is String) {
-      positionNum = _positionStringToNumber(positionRaw);
-    } else if (positionRaw is int) {
-      positionNum = _requirePositionCode(positionRaw, positionRaw);
-    } else {
-      throw InvalidWorldInfoPositionException(rawValue: positionRaw as Object);
-    }
+    final String positionValue = _positionToCanonical(positionRaw);
 
     return WorldInfoEntryModel(
       id: _coerceWorldInfoId(json['id']),
@@ -443,7 +447,7 @@ class WorldInfoEntryModel {
               .toList() ??
           [],
       enabled: json['enabled'] as bool? ?? true,
-      position: positionNum,
+      position: positionValue,
       role: json['role'] as int? ?? 0,
       order: json['order'] as int? ?? 0,
       depth: json['depth'] as int? ?? 0,
@@ -501,6 +505,11 @@ class WorldInfoEntryModel {
           json['automation_id'] as String? ??
           stExtra?['automation_id'] as String? ??
           '',
+      outletName:
+          json['outlet_name'] as String? ??
+          stExtra?['outlet_name'] as String? ??
+          json['outletName'] as String? ??
+          '',
       addMemo:
           json['add_memo'] as bool? ?? stExtra?['add_memo'] as bool? ?? false,
       characterFilter: (json['character_filter'] as Map?)
@@ -544,8 +553,13 @@ class WorldInfoEntryModel {
   List<String> keys;
   List<String> secondaryKeys;
   bool enabled;
-  int
-  position; // 0=before_char, 1=after_char, 2=before_example, 3=after_example
+
+  /// Canonical position spelling (e.g. `before_char`, `at_depth`, `outlet`).
+  ///
+  /// Holds one of [kWorldInfoPositions]. The full set matches the prompt
+  /// compiler's `WorldInfoPosition` enum so an advanced placement survives
+  /// import -> edit -> export without degradation to a baseline position.
+  String position;
   int role; // 0=System, 1=User, 2=Assistant
   /// Display/arrangement order within the book. NOT the injection priority:
   /// SillyTavern's `order` maps to [insertionOrder], not here.
@@ -570,6 +584,7 @@ class WorldInfoEntryModel {
   bool excludeRecursion;
   bool delayUntilRecursion;
   String automationId;
+  String outletName;
   bool addMemo;
   Map<String, dynamic>? characterFilter;
   int? scanDepth;
@@ -624,10 +639,11 @@ class WorldInfoEntryModel {
       'keys': keys,
       'secondary_keys': secondaryKeys,
       'enabled': enabled,
-      'position': positionNumberToString(position),
+      'position': position,
       'role': role,
       'order': order,
       'depth': depth,
+      if (outletName.isNotEmpty) 'outlet_name': outletName,
       'probability': probability,
       'use_probability': useProbability,
       'sticky': sticky,
@@ -651,7 +667,7 @@ class WorldInfoEntryModel {
     List<String>? keys,
     List<String>? secondaryKeys,
     bool? enabled,
-    int? position,
+    String? position,
     int? role,
     int? order,
     int? depth,
@@ -674,6 +690,7 @@ class WorldInfoEntryModel {
     bool? excludeRecursion,
     bool? delayUntilRecursion,
     String? automationId,
+    String? outletName,
     bool? addMemo,
     Object? characterFilter = _worldInfoFieldNoChange,
     Object? scanDepth = _worldInfoFieldNoChange,
@@ -714,6 +731,7 @@ class WorldInfoEntryModel {
       excludeRecursion: excludeRecursion ?? this.excludeRecursion,
       delayUntilRecursion: delayUntilRecursion ?? this.delayUntilRecursion,
       automationId: automationId ?? this.automationId,
+      outletName: outletName ?? this.outletName,
       addMemo: addMemo ?? this.addMemo,
       characterFilter: identical(characterFilter, _worldInfoFieldNoChange)
           ? this.characterFilter

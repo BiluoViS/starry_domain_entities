@@ -28,25 +28,28 @@ Starry 的领域实体层。**纯 Dart,宿主无关**:无 Flutter、无 Riverpod
 3 处同名异型,以及 5 个只在运行时侧存在的字段。合并会让编辑态的中间状态污染
 运行时契约。
 
-真要收敛,先收敛**转换函数**和 `position` 的类型差异,而不是合并类。
+真要收敛,先收敛**转换函数**和跨包 `position` 类型一致性,而不是合并类。
 
-### position 解析已对齐为一套(拒绝而非静默)
+### position 是 String 规范拼写(8 位置,拒绝而非静默)
 
-`position` 在本包是 0..3 的编辑态代码(`0=before_char` … `3=after_example`),
-入站适配器 `_positionStringToNumber` 与出站格式化器 `positionNumberToString`
-共用同一张别名表/规范名表,保证**读入即写回**。早期"四套互不等价、静默落 0、
-`int 7` 往返不幂等"的问题已修复,不要再按旧描述排查:
+`position` 在本包是 **String 规范拼写**,覆盖编译器全部 8 个 placement:
+`before_char` / `after_char` / `before_example` / `after_example` /
+`before_author_note` / `after_author_note` / `at_depth` / `outlet`。
+入站适配器 `_positionToCanonical` 负责把外部拼写统一到规范形式,
+出站 `toJson` 直接写字段(已是规范 String),保证**读入即写回**。
 
 - 入站先 `trim` + `toLowerCase`,识别与 compiler `worldInfoPositionFromString`
-  重叠的别名;compiler 独占、本方案无法编码的 placement(`at_depth`/`outlet`/
-  `antop`/`before_author_note` 等)**一律抛** `InvalidWorldInfoPositionException`,
-  不回落 `before_char`。
-- 入站接受的 JSON 形状刻意收窄:仅 `null`(默认 `before_char`)、合法拼写 `String`、
-  以及 0..3 的 `int`。**所有 `double`(哪怕是整数值 `2.0`、非整数 `1.7`、NaN/Infinity)、
-  `bool`、`List`、`Map` 一律抛** `InvalidWorldInfoPositionException`,不把 `2.0` 当成
-  `int 2`,也不再被 `toString` 后静默落成 0。
-- 出站 `positionNumberToString` 对 0..3 之外的代码同样抛。契约测试见
-  `test/position_round_trip_contract_test.dart`。
+  重叠的全部别名(含 `antop`/`anbottom`/`atdepth`/`emtop`/`embottom` 等)。
+- ST 数字代码 0..7 也被接受,映射到规范拼写(官方 `world_info_position` enum):
+  0=before_char, 1=after_char, 2=before_author_note, 3=after_author_note,
+  4=at_depth, 5=before_example, 6=after_example, 7=outlet。
+  来源: SillyTavern `public/scripts/world-info.js` release 分支 commit 37943ea4。
+- 未知字符串、越界 int(8+/负数)、所有 `double`(含 `2.0`)、`bool`、`List`、`Map`
+  一律抛 `InvalidWorldInfoPositionException`,不静默落 `before_char`。
+- ST 导出时所有 8 个规范位置都有数字代码;仅未知位置字符串抛 `SillyTavernExportException`。
+- `outletName` 是一等 String 字段(默认空串),position=outlet 时由 editor 填写,
+  toJson 顶层写 `outlet_name`,compiler 经 `outputPolicy.outlet` 读取。
+- 契约测试见 `test/position_round_trip_contract_test.dart`。
 
 ### 数值 `id` 与字符串 `uid` 并存是经权衡的保留
 
