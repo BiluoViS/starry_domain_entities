@@ -127,4 +127,33 @@ void main() {
     expect(extensions.containsKey('depth_prompt'), isFalse);
     expect(extensions['talkativeness'], 0.5);
   });
+
+  group('parseTalkativeness is the single inbound parser', () {
+    // Both this package's storage edge and the character-card codec's v2/v3
+    // extensions edge funnel through this one pure function. These pin its
+    // behavior so the two edges can never drift again.
+    test('a num is taken verbatim', () {
+      expect(parseTalkativeness(0.8), 0.8);
+      expect(parseTalkativeness(0), 0.0);
+      expect(parseTalkativeness(1), 1.0);
+    });
+
+    test('a numeric string is parsed', () {
+      expect(parseTalkativeness('0.25'), 0.25);
+      expect(parseTalkativeness('0'), 0.0);
+    });
+
+    test('null / garbage / NaN collapse to the neutral 0.5', () {
+      expect(parseTalkativeness(null), 0.5);
+      expect(parseTalkativeness(''), 0.5);
+      expect(parseTalkativeness('chatty'), 0.5);
+      expect(parseTalkativeness(double.nan), 0.5);
+    });
+
+    test('out-of-range values are clamped into [0.0, 1.0]', () {
+      expect(parseTalkativeness(1.7), 1.0);
+      expect(parseTalkativeness(-0.4), 0.0);
+      expect(parseTalkativeness('3'), 1.0);
+    });
+  });
 }

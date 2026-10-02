@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:starry_prompt_compiler/starry_prompt_compiler.dart';
 
 import 'asset_overview_projection.dart';
@@ -11,6 +9,24 @@ class DraftField<T> {
   const DraftField.set(T value) : this._(value);
 
   final T value;
+}
+
+/// Parses the first-class group-chat `talkativeness` value (0.0 - 1.0,
+/// default 0.5).
+///
+/// Single source of truth shared by every inbound edge that lifts
+/// talkativeness out of a foreign payload: [CharacterDraft.fromStorageJson]
+/// and the character-card codec's v2/v3 `data.extensions.talkativeness` reader.
+/// A [num] is taken verbatim; anything else is parsed from its string form;
+/// `null`, a non-numeric string, or NaN collapses to the neutral 0.5; the
+/// result is clamped into [0.0, 1.0]. There is no legacy `extensions` fallback
+/// on purpose: the free-form bag is deleted.
+double parseTalkativeness(Object? raw) {
+  final parsed = raw is num
+      ? raw.toDouble()
+      : double.tryParse(raw?.toString() ?? '');
+  if (parsed == null || parsed.isNaN) return 0.5;
+  return parsed.clamp(0.0, 1.0).toDouble();
 }
 
 class CharacterDraft {
@@ -79,7 +95,7 @@ class CharacterDraft {
               (json['depthPrompt'] as Map).cast<String, dynamic>(),
             )
           : null,
-      talkativeness: _parseTalkativeness(json['talkativeness']),
+      talkativeness: parseTalkativeness(json['talkativeness']),
       creatorNotes: json['creatorNotes']?.toString() ?? '',
       tags: (json['tags'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
@@ -114,18 +130,6 @@ class CharacterDraft {
           ) ??
           AssetPackageAccessPolicy.disabled,
     );
-  }
-
-  /// Parses the first-class [talkativeness] value (0.0 - 1.0, default 0.5).
-  ///
-  /// No legacy `extensions` fallback on purpose: the free-form bag is deleted
-  /// and the test environment is rebuilt destructively.
-  static double _parseTalkativeness(Object? raw) {
-    final parsed = raw is num
-        ? raw.toDouble()
-        : double.tryParse(raw?.toString() ?? '');
-    if (parsed == null || parsed.isNaN) return 0.5;
-    return parsed.clamp(0.0, 1.0).toDouble();
   }
 
   /// Builds a draft from a server-side character overview projection so the
@@ -422,12 +426,5 @@ class CharacterDraft {
       'extensions': extensions,
     };
     return {'spec': 'chara_card_v3', 'spec_version': '3.0', 'data': data};
-  }
-
-  String toPrettyEmbeddedWorldBookJson() {
-    if (embeddedWorldBookJson == null || embeddedWorldBookJson!.isEmpty) {
-      return '';
-    }
-    return const JsonEncoder.withIndent('  ').convert(embeddedWorldBookJson);
   }
 }
