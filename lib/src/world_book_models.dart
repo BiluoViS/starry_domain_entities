@@ -32,6 +32,13 @@ import 'dart:math';
 /// sentinel -- would push illegal state into the domain model that is
 /// indistinguishable from a position the caller deliberately chose. The
 /// adapter layer maps known aliases only; an unknown value still fails.
+///
+/// The accepted JSON shapes are deliberately narrow: `null` (defaults to
+/// `before_char`), a recognized spelling [String], or an `int` code in 0..3.
+/// A number that JSON delivered as a `double` -- even a whole-number `2.0`, a
+/// fractional value (`1.7`), or NaN/Infinity -- is rejected rather than treated
+/// as a code; a `bool`, a `List`, a `Map`, or any other object is likewise
+/// rejected rather than stringified into a sentinel 0.
 
 /// Canonical JSON spelling of each position code, indexed by code (0..3).
 ///
@@ -142,15 +149,6 @@ int _coerceGroupOverride(dynamic value) {
   return 0;
 }
 
-int? _coerceIntOrNull(dynamic value) {
-  if (value == null) return null;
-  if (value is int) return value;
-  if (value is num) return value.toInt();
-  final text = value.toString().trim();
-  if (text.isEmpty) return null;
-  return int.tryParse(text);
-}
-
 /// Reads a boolean that a foreign dialect may have written as a number.
 ///
 /// A plain `as bool?` cast is wrong here, not merely strict: SillyTavern stores
@@ -250,6 +248,122 @@ Map<String, dynamic> _extensionsWithoutStExtra(
   };
 }
 
+/// Matches a pure decimal integer after trimming: an optional single `-` then
+/// one or more ASCII digits.
+///
+/// Deliberately rejects `+`-prefixed, decimal-point, exponent (`1e3`), hex
+/// (`0x1F`), full-width-digit, and empty/blank strings.
+final RegExp _pureDecimalInteger = RegExp(r'^-?[0-9]+$');
+
+/// Magnitude at or above which a whole-valued double cannot be a Dart 64-bit
+/// signed int. 2^63 is exactly representable as a double, so the bound is exact.
+const double _maxIntMagnitudeAsDouble = 9223372036854775808.0;
+
+/// Reads the legacy numeric entry `id` from inbound JSON.
+///
+/// Returns `null` when the field is absent (an entry carries no legacy numeric
+/// id). An `int` passes through unchanged. A whole-valued `double` (a JSON
+/// number a serializer wrote as `5.0`) is converted to its integer value so the
+/// numeric id is not lost. A string holding a pure decimal integer (trimmed,
+/// optional leading `-`) is parsed to its int value, so SillyTavern's
+/// `"id": "5"` round-trips as the numeric `5`. The previous hard cast
+/// `json['id'] as int?` threw `type 'String' is not a subtype of type 'int?'`
+/// on exactly that common payload and took the whole book import down.
+///
+/// Anything else is rejected loudly with [InvalidWorldInfoIdException]: a
+/// fractional or non-finite double (`1.7`, NaN, Infinity), a `bool`, a
+/// `List`/`Map`, a string that is not a pure decimal integer, or a value
+/// outside Dart's 64-bit int range. This mirrors the `position` reject policy,
+/// but is deliberately more lenient on whole-valued doubles: the point of the
+/// field is to preserve an external numeric id across a round trip, so `5.0`
+/// must resolve to `5` rather than crash. The exception reports the field and
+/// the arrived runtime type, never the raw content.
+int? _coerceWorldInfoId(Object? value) {
+  if (value == null) return null;
+  if (value is int) return value;
+
+  if (value is double) {
+    if (!value.isFinite || value != value.truncateToDouble()) {
+      throw InvalidWorldInfoIdException(
+        field: 'id',
+        actualType: double,
+        reason: 'not a finite whole number',
+      );
+    }
+    if (value.abs() >= _maxIntMagnitudeAsDouble) {
+      throw InvalidWorldInfoIdException(
+        field: 'id',
+        actualType: double,
+        reason: 'outside the 64-bit int range',
+      );
+    }
+    return value.toInt();
+  }
+
+  if (value is String) {
+    final text = value.trim();
+    if (!_pureDecimalInteger.hasMatch(text)) {
+      throw InvalidWorldInfoIdException(
+        field: 'id',
+        actualType: String,
+        reason: 'not a pure decimal integer',
+      );
+    }
+    final parsed = int.tryParse(text);
+    if (parsed == null) {
+      // Matches the decimal grammar but exceeds the platform int range.
+      throw InvalidWorldInfoIdException(
+        field: 'id',
+        actualType: String,
+        reason: 'outside the 64-bit int range',
+      );
+    }
+    return parsed;
+  }
+
+  throw InvalidWorldInfoIdException(
+    field: 'id',
+    actualType: value.runtimeType,
+    reason: 'not an int or decimal-integer string',
+  );
+}
+
+/// Thrown when a world-info entry's numeric `id` at the JSON boundary cannot be
+/// interpreted as an integer identity.
+///
+/// The accepted shapes are deliberately narrow: an absent value (the entry
+/// carries no legacy numeric id), an `int`, a whole-valued `double`, or a
+/// string holding a pure decimal integer. Anything else -- a fractional or
+/// non-finite double, a `bool`, a `List`/`Map`, a non-numeric string, or a
+/// value outside Dart's 64-bit int range -- raises this rather than being
+/// coerced to a sentinel. It carries the failing JSON [field] and the runtime
+/// [actualType] of what arrived, plus a short value-free [reason], so an
+/// importer can locate the offending entry without echoing its content: an
+/// entry payload can be large or sensitive, and a crash log must surface *where*
+/// and *what shape* failed, not the raw value.
+final class InvalidWorldInfoIdException implements Exception {
+  InvalidWorldInfoIdException({
+    required this.field,
+    required this.actualType,
+    required this.reason,
+  });
+
+  /// The JSON entry field that failed, e.g. `id`.
+  final String field;
+
+  /// The runtime type of the value that arrived, for diagnostics.
+  final Type actualType;
+
+  /// A short, value-free explanation of why the value was rejected.
+  final String reason;
+
+  @override
+  String toString() =>
+      'InvalidWorldInfoIdException: world info entry field `$field` must be an '
+      'int, a whole-number double, or a pure decimal integer string; got '
+      '$actualType ($reason).';
+}
+
 /// World Info Entry model with all fields
 class WorldInfoEntryModel {
   WorldInfoEntryModel({
@@ -298,26 +412,27 @@ class WorldInfoEntryModel {
     final extensions = _coerceJsonMap(json['extensions']);
     final stExtra = _coerceJsonMap(extensions?['st_extra']);
 
-    // Position conversion. The inbound adapter rejects unknown spellings and
-    // out-of-range codes loudly (see [InvalidWorldInfoPositionException]);
-    // only an absent position defaults to `before_char`.
+    // Position conversion. The inbound adapter accepts only an absent value
+    // (defaults to `before_char`), a recognized position spelling, or an `int`
+    // code in 0..3. A JSON number that arrived as a double -- even a
+    // whole-number `2.0`, a fractional value, or NaN/Infinity -- is rejected,
+    // as is a bool or a List/Map, loudly (see
+    // [InvalidWorldInfoPositionException]) rather than being stringified and
+    // collapsed to `before_char`.
     final positionRaw = json['position'];
     final int positionNum;
-    if (positionRaw is String) {
-      positionNum = _positionStringToNumber(positionRaw);
-    } else if (positionRaw == null) {
+    if (positionRaw == null) {
       positionNum = 0;
+    } else if (positionRaw is String) {
+      positionNum = _positionStringToNumber(positionRaw);
+    } else if (positionRaw is int) {
+      positionNum = _requirePositionCode(positionRaw, positionRaw);
     } else {
-      final coerced = _coerceIntOrNull(positionRaw);
-      if (coerced == null) {
-        positionNum = 0;
-      } else {
-        positionNum = _requirePositionCode(coerced, positionRaw as Object);
-      }
+      throw InvalidWorldInfoPositionException(rawValue: positionRaw as Object);
     }
 
     return WorldInfoEntryModel(
-      id: json['id'] as int?,
+      id: _coerceWorldInfoId(json['id']),
       uid: _coerceEntryUid(json['uid']),
       comment: json['comment'] as String? ?? '',
       content: json['content'] as String? ?? '',
@@ -407,6 +522,13 @@ class WorldInfoEntryModel {
   /// parses it out of the draft's String id, so for locally created entries --
   /// whose ids are UUIDs -- it lands as null. Do not treat a non-null value as
   /// available, and do not add a consumer: use [uid].
+  ///
+  /// Inbound shape ([_coerceWorldInfoId]): absent -> null; `int` -> as-is; a
+  /// whole-number `double` -> its int; a pure decimal-integer string (e.g.
+  /// SillyTavern's `"id": "5"`) -> parsed to its int; anything else raises
+  /// [InvalidWorldInfoIdException] rather than silently coercing. Outbound it is
+  /// always written back as a JSON number (see [toJson]), so a string `"5"`
+  /// read in is a number `5` written out.
   int? id;
 
   /// Stable identity of this entry within its book.

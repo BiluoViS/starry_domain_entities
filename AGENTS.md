@@ -30,21 +30,23 @@ Starry 的领域实体层。**纯 Dart,宿主无关**:无 Flutter、无 Riverpod
 
 真要收敛,先收敛**转换函数**和 `position` 的类型差异,而不是合并类。
 
-### position 有四套互不等价的实现(数据正确性风险)
+### position 解析已对齐为一套(拒绝而非静默)
 
-`position` 在链路上有三种表示(本包 `int`、compiler `String`、外部格式混用),
-配套四套解析,**彼此行为不同**:
+`position` 在本包是 0..3 的编辑态代码(`0=before_char` … `3=after_example`),
+入站适配器 `_positionStringToNumber` 与出站格式化器 `positionNumberToString`
+共用同一张别名表/规范名表,保证**读入即写回**。早期"四套互不等价、静默落 0、
+`int 7` 往返不幂等"的问题已修复,不要再按旧描述排查:
 
-本包 `world_book_models.dart:11` 的私有 `_positionStringToNumber` 既不 `trim`
-也不 `lowercase`,不认 `at_depth` / `outlet` / `antop` 等 8 个别名,
-遇到不认识的值**一律静默落 0**;compiler 那套全都认。
-
-后果有两个,都是真实的数据问题:
-
-1. 同一本世界书经不同路径导入,**位置会变**。
-2. `int 7 → toJson → fromJson` **不幂等**。
-
-改这一带时,先把四套实现的行为对齐(尤其是别名表和未知值的处理),再谈合并。
+- 入站先 `trim` + `toLowerCase`,识别与 compiler `worldInfoPositionFromString`
+  重叠的别名;compiler 独占、本方案无法编码的 placement(`at_depth`/`outlet`/
+  `antop`/`before_author_note` 等)**一律抛** `InvalidWorldInfoPositionException`,
+  不回落 `before_char`。
+- 入站接受的 JSON 形状刻意收窄:仅 `null`(默认 `before_char`)、合法拼写 `String`、
+  以及 0..3 的 `int`。**所有 `double`(哪怕是整数值 `2.0`、非整数 `1.7`、NaN/Infinity)、
+  `bool`、`List`、`Map` 一律抛** `InvalidWorldInfoPositionException`,不把 `2.0` 当成
+  `int 2`,也不再被 `toString` 后静默落成 0。
+- 出站 `positionNumberToString` 对 0..3 之外的代码同样抛。契约测试见
+  `test/position_round_trip_contract_test.dart`。
 
 ### 数值 `id` 与字符串 `uid` 并存是经权衡的保留
 
@@ -59,8 +61,27 @@ Starry 的领域实体层。**纯 Dart,宿主无关**:无 Flutter、无 Riverpod
 要动它,需要先证明没有任何外部格式依赖数值 `id` 做条目引用,而不是把它当
 遗留字段顺手删掉。
 
-**一个真实缺陷**(与上面的保留决定无关):`json['id'] as int?` 是硬转型,
-源文件里写 `"id": "5"`(字符串)会让整本书导入崩溃。这个值得修。
+### `id` 入站形状已收紧为解析契约(拒绝而非硬转型)
+
+原来的 `json['id'] as int?` 是硬转型:源文件写 `"id": "5"`(SillyTavern 数字
+uid 世界书的常见形状)会抛 `type 'String' is not a subtype of type 'int?'`,
+整本书导入崩溃。现在走 `_coerceWorldInfoId`(`world_book_models.dart`):
+
+- 缺省 / `null` -> `id` 保持 null;
+- `int` -> 原样接收;
+- 整数值 `double`(序列化器写成 `5.0`)-> 转成它的 int,保留数值 id 语义;
+- 纯十进制整数字符串(trim 后,可选前导 `-`)-> `int.tryParse` 安全解析为 int,
+  `"5"` 读入即数值 `5`,`toJson` 仍写成 JSON 数字 `5`。
+
+其他形状一律抛 `InvalidWorldInfoIdException`(字段 `id` + 到达值的运行时类型
++ 简短无值原因),不静默落 0:非整数 / 非有限 `double`(`1.7`、NaN、
+Infinity)、`bool`、`List`、`Map`、非十进制字符串(`"5.0"`、`"1e3"`、
+`"abc"`、空串、`"+5"`、全角数字)、以及超出 Dart 64 位 int 范围的值。
+异常只报字段与安全值类型,不回显原始内容(条目载荷可能很大或敏感)。
+
+注意它比 `position` 策略**宽松**:position 拒绝所有 double(含 `2.0`),而
+id 接受整数值 double——因为本字段的意义就是把外部数值 id 接住并往返保留。
+契约测试见 `test/world_info_entry_id_contract_test.dart`。
 
 ## 3. 验证
 
@@ -70,7 +91,7 @@ dart test
 dart format --set-exit-if-changed .
 ```
 
-三条当前全绿(无 issue、39 用例全过、14 文件 0 changed；前提是本仓的 format 改动已提交)。
+三条当前全绿(无 issue、154 用例全过；前提是本仓的 format 改动已提交)。
 CI 不检查本包格式(详见 `starry_prompt_compiler/AGENTS.md` 第 4 节),
 提交前自己跑。
 

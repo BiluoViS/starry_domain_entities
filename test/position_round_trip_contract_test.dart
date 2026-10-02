@@ -161,6 +161,63 @@ void main() {
     }
   });
 
+  group('NEGATIVE: non-position shapes are rejected loudly', () {
+    // A bool used to stringify ("true" -> not parsed -> collapse to 0) and a
+    // List/Map the same way. None of these is a position; they must raise
+    // rather than land on the model as a silent `before_char`.
+    test('bool true rejects', () {
+      expect(
+        () => parsePosition(true),
+        throwsA(isA<InvalidWorldInfoPositionException>()),
+      );
+    });
+    test('bool false rejects', () {
+      expect(
+        () => parsePosition(false),
+        throwsA(isA<InvalidWorldInfoPositionException>()),
+      );
+    });
+    test('List rejects', () {
+      expect(
+        () => parsePosition(<dynamic>['before_char']),
+        throwsA(isA<InvalidWorldInfoPositionException>()),
+      );
+    });
+    test('Map rejects', () {
+      expect(
+        () => parsePosition(<String, dynamic>{'position': 'before_char'}),
+        throwsA(isA<InvalidWorldInfoPositionException>()),
+      );
+    });
+  });
+
+  group('NEGATIVE: every double is rejected, whole or fractional', () {
+    // The accepted numeric form is exactly a Dart `int`. A JSON number that
+    // arrives as a double -- even a whole-number `2.0` (numerically 0..3), a
+    // fractional `1.7` (previously truncated silently), an out-of-range value,
+    // or NaN/Infinity -- is not an `int` and raises rather than being accepted.
+    for (final value in <double>[
+      0.0,
+      1.0,
+      2.0,
+      3.0, // whole-number doubles: numerically 0..3 but still doubles
+      4.0,
+      -1.0, // out of range
+      1.7,
+      2.5,
+      0.9, // fractional (previously truncated to an int silently)
+      double.nan,
+      double.infinity,
+    ]) {
+      test('$value rejects with InvalidWorldInfoPositionException', () {
+        expect(
+          () => parsePosition(value),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
+      });
+    }
+  });
+
   group('NEGATIVE: numeric strings are not a recognized spelling', () {
     // "1" is not in the adapter's alias table; it is not silently read as the
     // int 1. A real position arrives as a numeric int or a recognized spelling.
