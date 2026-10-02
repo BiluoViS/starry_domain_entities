@@ -5,7 +5,7 @@ description: >-
   Holds preset/resource entities, character/worldbook drafts,
   asset projections and publishable-asset models. Depends only on
   starry_prompt_compiler for the already-extracted Character/Worldbook types.
-version: 0.1.0-dev
+version: 0.1.1
 publish_to: none
 
 environment:
