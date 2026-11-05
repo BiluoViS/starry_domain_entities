@@ -439,21 +439,24 @@ final class Live2dOverviewAliases {
       pairs: expressions,
       tableName: 'expressions',
     );
-    if (!motionAliases.contains(startupMotionAlias)) {
+    if (startupMotionAlias.isNotEmpty &&
+        !motionAliases.contains(startupMotionAlias)) {
       throw ArgumentError.value(
         startupMotionAlias,
         'startupMotionAlias',
         'Live2D startup motion alias must exist in motions.',
       );
     }
-    if (!motionAliases.contains(idleMotionAlias)) {
+    if (idleMotionAlias.isNotEmpty &&
+        !motionAliases.contains(idleMotionAlias)) {
       throw ArgumentError.value(
         idleMotionAlias,
         'idleMotionAlias',
         'Live2D idle motion alias must exist in motions.',
       );
     }
-    if (!expressionAliases.contains(startupExpressionAlias)) {
+    if (startupExpressionAlias.isNotEmpty &&
+        !expressionAliases.contains(startupExpressionAlias)) {
       throw ArgumentError.value(
         startupExpressionAlias,
         'startupExpressionAlias',
@@ -472,13 +475,6 @@ final class Live2dOverviewAliases {
     required List<Live2dOverviewAliasPair> pairs,
     required String tableName,
   }) {
-    if (pairs.isEmpty) {
-      throw ArgumentError.value(
-        pairs,
-        tableName,
-        'Live2D $tableName aliases must be non-empty.',
-      );
-    }
     final aliases = <String>{};
     for (final pair in pairs) {
       final alias = pair.alias.trim();
