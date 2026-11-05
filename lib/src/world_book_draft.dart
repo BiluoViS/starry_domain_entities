@@ -98,6 +98,12 @@ class WorldBookDraft {
     ];
 
     final extensions = <String, dynamic>{
+      _overviewMediaKey: <String, dynamic>{
+        'cover': projection.media.coverUrl,
+        'avatar': projection.media.avatarUrl,
+        'illustration': projection.media.illustrationUrl,
+        'background': projection.media.backgroundUrl,
+      },
       _overviewRelationKey: <String, dynamic>{
         'isExclusive': projection.relation.isExclusive,
         'linkedCharacterName': projection.relation.linkedCharacterName,
@@ -126,9 +132,35 @@ class WorldBookDraft {
   /// the draft model does not natively field. Persisted with the working copy
   /// (storage JSON) but stripped from the canonical publish payload.
   static const String _overviewRelationKey = '__overviewRelation';
+  static const String _overviewMediaKey = '__overviewMedia';
+  static const String mediaExtensionKey = 'starry_media';
   static const List<String> _reservedExtensionKeys = <String>[
     _overviewRelationKey,
+    _overviewMediaKey,
   ];
+
+  WorldbookOverviewMedia get media {
+    final raw = extensions[mediaExtensionKey] ?? extensions[_overviewMediaKey];
+    return WorldbookOverviewMedia(
+      coverUrl: raw is Map ? raw['cover'] as String? : null,
+      avatarUrl: raw is Map ? raw['avatar'] as String? : null,
+      illustrationUrl: raw is Map ? raw['illustration'] as String? : null,
+      backgroundUrl: raw is Map ? raw['background'] as String? : null,
+    );
+  }
+
+  WorldBookDraft withMedia(WorldbookOverviewMedia media) => copyWith(
+    extensions: <String, dynamic>{
+      for (final entry in extensions.entries)
+        if (entry.key != _overviewMediaKey) entry.key: entry.value,
+      mediaExtensionKey: <String, dynamic>{
+        'cover': media.coverUrl,
+        'avatar': media.avatarUrl,
+        'illustration': media.illustrationUrl,
+        'background': media.backgroundUrl,
+      },
+    },
+  );
 
   static WorldInfoEntryModel _entryFromProjection(
     WorldbookOverviewEntry source,
@@ -247,7 +279,9 @@ class WorldBookDraft {
   /// the freshly-saved worldbook without a server round-trip. Constructing the
   /// projection also re-validates uid uniqueness/non-emptiness, probability and
   /// depth bounds, so no duplicate validation is performed here.
-  WorldbookAssetOverviewProjection toOverviewProjection() {
+  WorldbookAssetOverviewProjection toOverviewProjection({
+    WorldbookOverviewMedia? media,
+  }) {
     return WorldbookAssetOverviewProjection(
       basic: WorldbookOverviewBasic(
         name: name,
@@ -265,6 +299,7 @@ class WorldBookDraft {
       entries: <WorldbookOverviewEntry>[
         for (final entry in entries) _entryToProjection(entry),
       ],
+      media: media ?? this.media,
     );
   }
 
@@ -277,13 +312,16 @@ class WorldBookDraft {
   /// read path and the draft->projection path share one source of truth and can
   /// never drift.
   ///
-  /// NOTE: relation metadata (`__overviewRelation`) is a reserved extension key
-  /// stripped from the wire by [toCanonicalJson], so it cannot be recovered on
-  /// read; relation defaults to empty. This is an intentional limitation of the
-  /// published manifest, not a bug.
+  /// The host supplies relation metadata resolved from trusted binding rows.
   static WorldbookAssetOverviewProjection overviewFromContent(
-    Map<String, dynamic> content,
-  ) {
+    Map<String, dynamic> content, {
+    WorldbookOverviewMedia media = const WorldbookOverviewMedia(),
+    WorldbookOverviewRelation relation = const WorldbookOverviewRelation(
+      isExclusive: false,
+      linkedCharacterName: null,
+      linkedCharacterAvatar: null,
+    ),
+  }) {
     final entries = <WorldbookOverviewEntry>[];
     final rawEntries = content['entries'];
     if (rawEntries is List) {
@@ -308,12 +346,9 @@ class WorldBookDraft {
         maxRecursionDepth: _asIntOrNull(content['max_recursion_depth']),
         allowEntryCascade: content['allow_entry_cascade'] as bool?,
       ),
-      relation: const WorldbookOverviewRelation(
-        isExclusive: false,
-        linkedCharacterName: null,
-        linkedCharacterAvatar: null,
-      ),
+      relation: relation,
       entries: entries,
+      media: media,
     );
   }
 
@@ -333,9 +368,10 @@ class WorldBookDraft {
   PublishedAssetDetail toPublishedAssetDetail({
     required PublishedAssetDetail base,
     DateTime? updatedAt,
+    WorldbookOverviewMedia? media,
   }) {
     return base.copyWith(
-      overview: toOverviewProjection(),
+      overview: toOverviewProjection(media: media),
       title: name,
       summary: description,
       description: description,

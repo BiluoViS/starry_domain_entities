@@ -135,10 +135,8 @@ class CharacterDraft {
   /// Builds a draft from a server-side character overview projection so the
   /// published detail page can hydrate an editable working copy for the owner.
   ///
-  /// Media fields are intentionally left null: the projection only carries
-  /// remote URLs, while the draft's *Path fields represent local files staged
-  /// for upload. Editing media is a separate flow and must not mistake a remote
-  /// URL for a local path.
+  /// Media sources retain their remote URLs until the host imports their bytes
+  /// into its content store. Editing text must not clear existing images.
   factory CharacterDraft.fromProjection(
     CharacterAssetOverviewProjection projection,
     String assetId, {
@@ -170,6 +168,10 @@ class CharacterDraft {
       characterVersion: projection.advanced.characterVersion.trim().isEmpty
           ? '1.0'
           : projection.advanced.characterVersion,
+      avatarPath: projection.media.avatarUrl,
+      coverPath: projection.media.coverUrl,
+      illustrationPath: projection.media.illustrationUrl,
+      backgroundPath: projection.media.backgroundUrl,
       createdAt: timestamp,
       modifiedAt: timestamp,
     );
@@ -180,7 +182,9 @@ class CharacterDraft {
   /// (and inline-edit) an unpublished / brand-new character without a server
   /// round-trip. Media fields carry the draft's local *Path values; the detail
   /// view treats them as best-effort previews.
-  CharacterAssetOverviewProjection toOverviewProjection() {
+  CharacterAssetOverviewProjection toOverviewProjection({
+    CharacterOverviewMedia? media,
+  }) {
     return CharacterAssetOverviewProjection(
       basic: CharacterOverviewBasic(name: name, nickname: nickname),
       identity: CharacterOverviewIdentity(
@@ -194,12 +198,14 @@ class CharacterDraft {
         alternateGreetings: List<String>.from(alternateGreetings),
         exampleMessages: exampleMessages,
       ),
-      media: CharacterOverviewMedia(
-        avatarUrl: avatarPath,
-        coverUrl: coverPath,
-        illustrationUrl: illustrationPath,
-        backgroundUrl: backgroundPath,
-      ),
+      media:
+          media ??
+          CharacterOverviewMedia(
+            avatarUrl: avatarPath,
+            coverUrl: coverPath,
+            illustrationUrl: illustrationPath,
+            backgroundUrl: backgroundPath,
+          ),
       advanced: CharacterOverviewAdvanced(
         systemPrompt: systemPrompt,
         postHistoryInstructions: historyInstructions,
@@ -222,9 +228,10 @@ class CharacterDraft {
   PublishedAssetDetail toPublishedAssetDetail({
     required PublishedAssetDetail base,
     DateTime? updatedAt,
+    CharacterOverviewMedia? media,
   }) {
     return base.copyWith(
-      overview: toOverviewProjection(),
+      overview: toOverviewProjection(media: media),
       title: name,
       summary: description,
       description: description,

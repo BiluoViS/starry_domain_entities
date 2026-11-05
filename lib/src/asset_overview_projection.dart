@@ -113,6 +113,7 @@ final class WorldbookAssetOverviewProjection extends AssetOverviewProjection {
     required this.scan,
     required this.relation,
     required this.entries,
+    this.media = const WorldbookOverviewMedia(),
   }) {
     _validateScan(scan);
     _validateEntries(entries);
@@ -122,6 +123,12 @@ final class WorldbookAssetOverviewProjection extends AssetOverviewProjection {
   final WorldbookOverviewScan scan;
   final WorldbookOverviewRelation relation;
   final List<WorldbookOverviewEntry> entries;
+
+  /// Published media slots. Worldbooks previously had no media channel at all,
+  /// so a published cover could only appear on a square card and never on the
+  /// detail header. Keep the same four slots as characters so the read plane
+  /// maps package media once for both types.
+  final WorldbookOverviewMedia media;
 
   static void _validateScan(WorldbookOverviewScan scan) {
     if (scan.depth < 0) {
@@ -188,6 +195,20 @@ final class WorldbookOverviewBasic {
   final String name;
   final String description;
   final List<String> tags;
+}
+
+final class WorldbookOverviewMedia {
+  const WorldbookOverviewMedia({
+    this.avatarUrl,
+    this.coverUrl,
+    this.illustrationUrl,
+    this.backgroundUrl,
+  });
+
+  final String? avatarUrl;
+  final String? coverUrl;
+  final String? illustrationUrl;
+  final String? backgroundUrl;
 }
 
 final class WorldbookOverviewScan {
