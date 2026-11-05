@@ -447,6 +447,46 @@ class AssetForkNode {
   final List<AssetForkNode> children;
 }
 
+/// Trusted publication-time author; resource ownership remains separate.
+class AssetPublicationAuthor {
+  const AssetPublicationAuthor({
+    required this.kind,
+    required this.id,
+    required this.name,
+    required this.avatar,
+    required this.delegated,
+  });
+
+  factory AssetPublicationAuthor.fromJson(Map<String, dynamic> json) {
+    if (!const ['user', 'ai'].contains(json['kind']) ||
+        json['id'] is! String ||
+        (json['id'] as String).isEmpty ||
+        json['name'] is! String ||
+        json['avatar'] is! String ||
+        json['delegated'] is! bool) {
+      throw const FormatException('Invalid asset publication author');
+    }
+    return AssetPublicationAuthor(
+      kind: json['kind'] as String,
+      id: json['id'] as String,
+      name: json['name'] as String,
+      avatar: json['avatar'] as String,
+      delegated: json['delegated'] as bool,
+    );
+  }
+
+  final String kind, id, name, avatar;
+  final bool delegated;
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'id': id,
+    'name': name,
+    'avatar': avatar,
+    'delegated': delegated,
+  };
+}
+
 class SquareAssetSummary {
   const SquareAssetSummary({
     required this.id,
@@ -457,6 +497,7 @@ class SquareAssetSummary {
     required this.currentVersion,
     required this.updatedAt,
     this.creatorUserId,
+    this.author,
     this.slug,
     this.coverUrl,
     this.avatarUrl,
@@ -477,6 +518,7 @@ class SquareAssetSummary {
   final String title;
   final String creatorName;
   final String? creatorUserId;
+  final AssetPublicationAuthor? author;
   final String? slug;
   final String summary;
   final String currentVersion;
@@ -507,6 +549,7 @@ class PublishedAssetDetail {
     required this.updatedAt,
     required this.overview,
     this.slug,
+    this.author,
     this.coverUrl,
     this.avatarUrl,
     this.tags = const <String>[],
@@ -543,6 +586,7 @@ class PublishedAssetDetail {
   final String title;
   final String ownerUserId;
   final String creatorName;
+  final AssetPublicationAuthor? author;
   final String? slug;
   final String summary;
   final String description;
@@ -599,6 +643,7 @@ class PublishedAssetDetail {
       title: title ?? this.title,
       ownerUserId: ownerUserId,
       creatorName: creatorName,
+      author: author,
       summary: summary ?? this.summary,
       description: description ?? this.description,
       visibility: visibility ?? this.visibility,
