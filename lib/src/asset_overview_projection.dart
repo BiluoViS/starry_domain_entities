@@ -1,5 +1,25 @@
+import 'skill_entities.dart';
+
 sealed class AssetOverviewProjection {
   const AssetOverviewProjection();
+}
+
+final class SkillAssetOverviewProjection extends AssetOverviewProjection {
+  const SkillAssetOverviewProjection({this.skill});
+
+  /// Absent when the server withheld the full package.
+  final SkillAsset? skill;
+}
+
+final class CollectionAssetOverviewProjection extends AssetOverviewProjection {
+  CollectionAssetOverviewProjection({
+    required List<Map<String, dynamic>> items,
+    this.unavailableItemCount = 0,
+  }) : items = List.unmodifiable(items.map(Map<String, dynamic>.unmodifiable));
+
+  /// These are already filtered for the viewer by the server.
+  final List<Map<String, dynamic>> items;
+  final int unavailableItemCount;
 }
 
 final class CharacterAssetOverviewProjection extends AssetOverviewProjection {

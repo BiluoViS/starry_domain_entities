@@ -25,13 +25,21 @@ enum PublishableAssetType {
     apiPathSegment: 'live2d',
     supportsProductRoutes: true,
   ),
+  skill(
+    routeSegment: 'skill',
+    label: 'Skill',
+    shortLabel: 'Skill',
+    localizedLabel: '技能',
+    apiPathSegment: 'skills',
+    supportsProductRoutes: true,
+  ),
   collection(
     routeSegment: 'collection',
     label: 'Collection',
     shortLabel: 'Collection',
     localizedLabel: '合集',
     apiPathSegment: 'collections',
-    supportsProductRoutes: false,
+    supportsProductRoutes: true,
   );
 
   const PublishableAssetType({
@@ -305,6 +313,8 @@ class AssetPermissionSummary {
     required this.derivativeLabel,
     required this.apiLabel,
     this.canFork = false,
+    this.canAcquireReadOnly = false,
+    this.canAcquireEditable = false,
     this.canUseApi = false,
     this.derivativeUnavailable,
     this.apiUnavailable,
@@ -313,6 +323,8 @@ class AssetPermissionSummary {
   final String derivativeLabel;
   final String apiLabel;
   final bool canFork;
+  final bool canAcquireReadOnly;
+  final bool canAcquireEditable;
   final bool canUseApi;
   final AssetUnavailableState? derivativeUnavailable;
   final AssetUnavailableState? apiUnavailable;
@@ -683,7 +695,9 @@ class PublishedAssetDetail {
       PublishableAssetType.worldbook =>
         overview is WorldbookAssetOverviewProjection,
       PublishableAssetType.live2d => overview is Live2dAssetOverviewProjection,
-      PublishableAssetType.collection => false,
+      PublishableAssetType.skill => overview is SkillAssetOverviewProjection,
+      PublishableAssetType.collection =>
+        overview is CollectionAssetOverviewProjection,
     };
   }
 }
