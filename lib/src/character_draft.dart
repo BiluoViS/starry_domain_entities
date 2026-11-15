@@ -49,6 +49,7 @@ class CharacterDraft {
     this.creatorNotes = '',
     this.tags = const [],
     this.creatorUserId = '',
+    this.author,
     this.characterVersion = '1.0',
     this.embeddedWorldBookJson,
     this.coverPath,
@@ -59,9 +60,6 @@ class CharacterDraft {
     this.live2dModelJsonPath,
     this.lastRevisionId,
     this.deletedAt,
-    this.visibility = PublishableAssetVisibility.private,
-    this.derivativePolicy = AssetDerivativePolicy.noCopy,
-    this.packageAccessPolicy = AssetPackageAccessPolicy.disabled,
   });
 
   factory CharacterDraft.empty({required String id, DateTime? now}) {
@@ -101,6 +99,11 @@ class CharacterDraft {
           .map((e) => e.toString())
           .toList(),
       creatorUserId: json['creatorUserId']?.toString() ?? '',
+      author: json['author'] == null
+          ? null
+          : AssetPublicationAuthor.fromJson(
+              Map<String, dynamic>.from(json['author'] as Map),
+            ),
       characterVersion: json['characterVersion']?.toString() ?? '1.0',
       embeddedWorldBookJson: (json['embeddedWorldBookJson'] as Map?)
           ?.cast<String, dynamic>(),
@@ -116,19 +119,6 @@ class CharacterDraft {
       deletedAt: json['deletedAt'] == null
           ? null
           : DateTime.parse(json['deletedAt'].toString()),
-      visibility:
-          PublishableAssetVisibility.tryParse(json['visibility']?.toString()) ??
-          PublishableAssetVisibility.private,
-      derivativePolicy:
-          AssetDerivativePolicy.tryParse(
-            json['derivativePolicy']?.toString(),
-          ) ??
-          AssetDerivativePolicy.noCopy,
-      packageAccessPolicy:
-          AssetPackageAccessPolicy.tryParse(
-            json['packageAccessPolicy']?.toString(),
-          ) ??
-          AssetPackageAccessPolicy.disabled,
     );
   }
 
@@ -143,7 +133,11 @@ class CharacterDraft {
     DateTime? now,
   }) {
     final timestamp = now ?? DateTime.now();
-    final depthPromptText = projection.advanced.depthPrompt.trim();
+    if (!projection.isComplete) {
+      throw StateError(
+        'A complete character snapshot is required for editing.',
+      );
+    }
     final talkativeness = projection.advanced.groupChatTalkativeness ?? 0.5;
     return CharacterDraft(
       id: assetId,
@@ -159,15 +153,11 @@ class CharacterDraft {
       ),
       systemPrompt: projection.advanced.systemPrompt,
       historyInstructions: projection.advanced.postHistoryInstructions,
-      depthPrompt: depthPromptText.isEmpty
-          ? null
-          : CharacterDepthPrompt(text: depthPromptText),
+      depthPrompt: projection.advanced.depthPrompt,
       tags: List<String>.from(projection.identity.tags),
       talkativeness: talkativeness,
       creatorNotes: projection.advanced.creatorNotes,
-      characterVersion: projection.advanced.characterVersion.trim().isEmpty
-          ? '1.0'
-          : projection.advanced.characterVersion,
+      characterVersion: projection.advanced.characterVersion,
       avatarPath: projection.media.avatarUrl,
       coverPath: projection.media.coverUrl,
       illustrationPath: projection.media.illustrationUrl,
@@ -186,6 +176,7 @@ class CharacterDraft {
     CharacterOverviewMedia? media,
   }) {
     return CharacterAssetOverviewProjection(
+      isComplete: true,
       basic: CharacterOverviewBasic(name: name, nickname: nickname),
       identity: CharacterOverviewIdentity(
         tags: List<String>.from(tags),
@@ -209,7 +200,7 @@ class CharacterDraft {
       advanced: CharacterOverviewAdvanced(
         systemPrompt: systemPrompt,
         postHistoryInstructions: historyInstructions,
-        depthPrompt: depthPrompt?.text ?? '',
+        depthPrompt: depthPrompt,
         groupChatTalkativeness: talkativeness,
         creatorNotes: creatorNotes,
         characterVersion: characterVersion,
@@ -219,7 +210,7 @@ class CharacterDraft {
 
   /// Single source of truth for the draft -> [PublishedAssetDetail] editable
   /// field mapping. Overlays the draft's editable "drift surface"
-  /// (overview/title/summary/description/tags/version/policies/updatedAt) onto
+  /// (overview/title/summary/description/tags/version/updatedAt) onto
   /// [base] while preserving base's publish envelope (id/slug/owner/stats/
   /// releases/reviewStatus/...). Both the 保存 read-after-save arm in
   /// asset_detail_page.dart and the draft editor route
@@ -237,9 +228,6 @@ class CharacterDraft {
       description: description,
       tags: List<String>.from(tags),
       currentVersion: characterVersion,
-      visibility: visibility,
-      derivativePolicy: derivativePolicy,
-      packageAccessPolicy: packageAccessPolicy,
       updatedAt: updatedAt ?? modifiedAt,
     );
   }
@@ -263,6 +251,7 @@ class CharacterDraft {
   final String creatorNotes;
   final List<String> tags;
   final String creatorUserId;
+  final AssetPublicationAuthor? author;
   final String characterVersion;
   final Map<String, dynamic>? embeddedWorldBookJson;
   final String? coverPath;
@@ -275,15 +264,6 @@ class CharacterDraft {
   final DateTime modifiedAt;
   final String? lastRevisionId;
   final DateTime? deletedAt;
-
-  /// Pre-publish policy staging. For an unpublished draft (no slug) these carry
-  /// the owner's chosen policy so the first Release can be created with them;
-  /// they are cached locally and never PATCHed (an unpublished asset has no
-  /// addressable slug). After publish, policy edits go through the server PATCH
-  /// path and these fields are no longer authoritative.
-  final PublishableAssetVisibility visibility;
-  final AssetDerivativePolicy derivativePolicy;
-  final AssetPackageAccessPolicy packageAccessPolicy;
 
   CharacterDraft copyWith({
     String? id,
@@ -302,6 +282,7 @@ class CharacterDraft {
     String? creatorNotes,
     List<String>? tags,
     String? creatorUserId,
+    AssetPublicationAuthor? author,
     String? characterVersion,
     DraftField<Map<String, dynamic>?>? embeddedWorldBookJson,
     DraftField<String?>? coverPath,
@@ -314,9 +295,6 @@ class CharacterDraft {
     DateTime? modifiedAt,
     DraftField<String?>? lastRevisionId,
     DraftField<DateTime?>? deletedAt,
-    PublishableAssetVisibility? visibility,
-    AssetDerivativePolicy? derivativePolicy,
-    AssetPackageAccessPolicy? packageAccessPolicy,
   }) {
     return CharacterDraft(
       id: id ?? this.id,
@@ -335,6 +313,7 @@ class CharacterDraft {
       creatorNotes: creatorNotes ?? this.creatorNotes,
       tags: tags ?? this.tags,
       creatorUserId: creatorUserId ?? this.creatorUserId,
+      author: author ?? this.author,
       characterVersion: characterVersion ?? this.characterVersion,
       embeddedWorldBookJson: embeddedWorldBookJson == null
           ? this.embeddedWorldBookJson
@@ -359,9 +338,6 @@ class CharacterDraft {
           ? this.lastRevisionId
           : lastRevisionId.value,
       deletedAt: deletedAt == null ? this.deletedAt : deletedAt.value,
-      visibility: visibility ?? this.visibility,
-      derivativePolicy: derivativePolicy ?? this.derivativePolicy,
-      packageAccessPolicy: packageAccessPolicy ?? this.packageAccessPolicy,
     );
   }
 
@@ -383,6 +359,7 @@ class CharacterDraft {
       'creatorNotes': creatorNotes,
       'tags': tags,
       'creatorUserId': creatorUserId,
+      if (author != null) 'author': author!.toJson(),
       'characterVersion': characterVersion,
       'embeddedWorldBookJson': embeddedWorldBookJson,
       'coverPath': coverPath,
@@ -395,9 +372,6 @@ class CharacterDraft {
       'modifiedAt': modifiedAt.toUtc().toIso8601String(),
       'lastRevisionId': lastRevisionId,
       'deletedAt': deletedAt?.toUtc().toIso8601String(),
-      'visibility': visibility.wireValue,
-      'derivativePolicy': derivativePolicy.wireValue,
-      'packageAccessPolicy': packageAccessPolicy.wireValue,
     };
   }
 
@@ -407,6 +381,9 @@ class CharacterDraft {
     // the internal first-class fields. Third-party frontends (SillyTavern et
     // al.) only read the extensions copy.
     final extensions = <String, dynamic>{'talkativeness': talkativeness};
+    if (author != null) {
+      extensions['starry_asset_attribution'] = author!.toJson();
+    }
     if (depthPrompt != null) {
       extensions['depth_prompt'] = <String, dynamic>{
         'prompt': depthPrompt!.text,
@@ -429,6 +406,7 @@ class CharacterDraft {
       'creator_notes': creatorNotes,
       'tags': tags,
       'creator_user_id': creatorUserId,
+      if (author != null) 'creator': author!.name,
       'character_version': characterVersion,
       'extensions': extensions,
     };

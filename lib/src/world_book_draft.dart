@@ -24,6 +24,7 @@ class WorldBookDraft {
     this.allowEntryCascade = true,
     this.tags = const <String>[],
     this.creatorNotes = '',
+    this.author,
     this.extensions = const <String, dynamic>{},
     this.lastRevisionId,
     this.deletedAt,
@@ -55,6 +56,11 @@ class WorldBookDraft {
           .map((item) => item.toString())
           .toList(),
       creatorNotes: json['creatorNotes']?.toString() ?? '',
+      author: json['author'] == null
+          ? null
+          : AssetPublicationAuthor.fromJson(
+              Map<String, dynamic>.from(json['author'] as Map),
+            ),
       extensions:
           (json['extensions'] as Map?)?.cast<String, dynamic>() ??
           const <String, dynamic>{},
@@ -91,6 +97,11 @@ class WorldBookDraft {
     String assetId, {
     DateTime? now,
   }) {
+    if (!projection.isComplete) {
+      throw StateError(
+        'A complete worldbook snapshot is required for editing.',
+      );
+    }
     final timestamp = now ?? DateTime.now();
 
     final entries = <WorldInfoEntryModel>[
@@ -98,11 +109,14 @@ class WorldBookDraft {
     ];
 
     final extensions = <String, dynamic>{
+      ...projection.extensions,
       _overviewMediaKey: <String, dynamic>{
         'cover': projection.media.coverUrl,
         'avatar': projection.media.avatarUrl,
         'illustration': projection.media.illustrationUrl,
         'background': projection.media.backgroundUrl,
+        'cover_character_id': projection.media.coverCharacterId,
+        'cover_as_background': projection.media.coverAsBackground,
       },
       _overviewRelationKey: <String, dynamic>{
         'isExclusive': projection.relation.isExclusive,
@@ -121,6 +135,7 @@ class WorldBookDraft {
       maxRecursionDepth: projection.scan.maxRecursionDepth ?? 3,
       allowEntryCascade: projection.scan.allowEntryCascade ?? true,
       tags: List<String>.from(projection.basic.tags),
+      creatorNotes: projection.creatorNotes,
       extensions: extensions,
       entries: entries,
       createdAt: timestamp,
@@ -141,11 +156,21 @@ class WorldBookDraft {
 
   WorldbookOverviewMedia get media {
     final raw = extensions[mediaExtensionKey] ?? extensions[_overviewMediaKey];
+    if (raw is! Map) return const WorldbookOverviewMedia();
+    final background = raw['background'] as String?;
+    final cover = raw['cover'] as String?;
     return WorldbookOverviewMedia(
-      coverUrl: raw is Map ? raw['cover'] as String? : null,
-      avatarUrl: raw is Map ? raw['avatar'] as String? : null,
-      illustrationUrl: raw is Map ? raw['illustration'] as String? : null,
-      backgroundUrl: raw is Map ? raw['background'] as String? : null,
+      coverUrl: cover,
+      avatarUrl: raw['avatar'] as String?,
+      illustrationUrl: raw['illustration'] as String?,
+      backgroundUrl: background,
+      coverCharacterId: raw['cover_character_id'] as String?,
+      // Older books predate the flag. A background that was already the cover
+      // is the same intent, so treat it as enabled instead of silently dropping
+      // the page backdrop on the next save.
+      coverAsBackground:
+          raw['cover_as_background'] as bool? ??
+          (background != null && background == cover),
     );
   }
 
@@ -158,6 +183,8 @@ class WorldBookDraft {
         'avatar': media.avatarUrl,
         'illustration': media.illustrationUrl,
         'background': media.backgroundUrl,
+        'cover_character_id': media.coverCharacterId,
+        'cover_as_background': media.coverAsBackground,
       },
     },
   );
@@ -166,7 +193,7 @@ class WorldBookDraft {
     WorldbookOverviewEntry source,
   ) {
     return WorldInfoEntryModel(
-      id: int.tryParse(source.id),
+      id: source.legacyId,
       uid: source.uid,
       comment: source.comment,
       content: source.content,
@@ -178,6 +205,7 @@ class WorldBookDraft {
       order: source.placement.order,
       depth: source.placement.depth,
       insertionOrder: source.placement.insertionOrder,
+      outletName: source.placement.outletName,
       probability: source.activation.probability,
       useProbability: source.activation.useProbability,
       selectiveLogic: source.activation.selectiveLogic,
@@ -198,6 +226,12 @@ class WorldBookDraft {
       delayUntilRecursion: source.recursion.delayUntilRecursion,
       scanDepth: source.recursion.entryScanDepth,
       characterFilter: _decodeCharacterFilter(source.characterFilter),
+      automationId: source.automationId,
+      addMemo: source.addMemo,
+      vectorized: source.vectorized,
+      displayIndex: source.displayIndex,
+      isFavorite: source.isFavorite,
+      extensions: Map<String, dynamic>.from(source.extensions),
     );
   }
 
@@ -212,9 +246,11 @@ class WorldBookDraft {
         return Map<String, dynamic>.from(decoded);
       }
     } on FormatException {
-      // Not JSON-encoded; drop the malformed filter rather than crash.
+      throw const FormatException('Invalid worldbook character filter JSON.');
     }
-    return null;
+    throw const FormatException(
+      'Worldbook character filter must be an object.',
+    );
   }
 
   final String id;
@@ -227,6 +263,7 @@ class WorldBookDraft {
   final bool allowEntryCascade;
   final List<String> tags;
   final String creatorNotes;
+  final AssetPublicationAuthor? author;
   final Map<String, dynamic> extensions;
   final List<WorldInfoEntryModel> entries;
   final DateTime createdAt;
@@ -245,6 +282,7 @@ class WorldBookDraft {
     bool? allowEntryCascade,
     List<String>? tags,
     String? creatorNotes,
+    AssetPublicationAuthor? author,
     Map<String, dynamic>? extensions,
     List<WorldInfoEntryModel>? entries,
     DateTime? createdAt,
@@ -263,6 +301,7 @@ class WorldBookDraft {
       allowEntryCascade: allowEntryCascade ?? this.allowEntryCascade,
       tags: tags ?? this.tags,
       creatorNotes: creatorNotes ?? this.creatorNotes,
+      author: author ?? this.author,
       extensions: extensions ?? this.extensions,
       entries: entries ?? this.entries,
       createdAt: createdAt ?? this.createdAt,
@@ -283,6 +322,9 @@ class WorldBookDraft {
     WorldbookOverviewMedia? media,
   }) {
     return WorldbookAssetOverviewProjection(
+      isComplete: true,
+      creatorNotes: creatorNotes,
+      extensions: Map<String, dynamic>.from(extensions),
       basic: WorldbookOverviewBasic(
         name: name,
         description: description,
@@ -316,6 +358,7 @@ class WorldBookDraft {
   static WorldbookAssetOverviewProjection overviewFromContent(
     Map<String, dynamic> content, {
     WorldbookOverviewMedia media = const WorldbookOverviewMedia(),
+    bool complete = false,
     WorldbookOverviewRelation relation = const WorldbookOverviewRelation(
       isExclusive: false,
       linkedCharacterName: null,
@@ -326,12 +369,25 @@ class WorldBookDraft {
     final rawEntries = content['entries'];
     if (rawEntries is List) {
       for (final raw in rawEntries) {
-        if (raw is! Map) continue;
+        if (raw is! Map) {
+          throw const FormatException('Worldbook entry must be an object.');
+        }
         final model = WorldInfoEntryModel.fromJson(raw.cast<String, dynamic>());
         entries.add(_entryToProjection(model));
       }
     }
+    final mediaSettings = (content['extensions'] as Map?)?[mediaExtensionKey];
+    final settings = mediaSettings is Map
+        ? mediaSettings
+        : const <String, Object?>{};
+    final coverAsBackground =
+        settings['cover_as_background'] as bool? ?? media.coverAsBackground;
     return WorldbookAssetOverviewProjection(
+      isComplete: complete,
+      creatorNotes: content['creator_notes'] as String? ?? '',
+      extensions: Map<String, dynamic>.from(
+        (content['extensions'] as Map?) ?? const <String, dynamic>{},
+      ),
       basic: WorldbookOverviewBasic(
         name: content['name'] as String? ?? '',
         description: content['description'] as String? ?? '',
@@ -348,7 +404,13 @@ class WorldBookDraft {
       ),
       relation: relation,
       entries: entries,
-      media: media,
+      media: WorldbookOverviewMedia(
+        coverUrl: media.coverUrl,
+        coverCharacterId:
+            settings['cover_character_id'] as String? ?? media.coverCharacterId,
+        coverAsBackground: coverAsBackground,
+        backgroundUrl: coverAsBackground ? media.coverUrl : null,
+      ),
     );
   }
 
@@ -399,6 +461,7 @@ class WorldBookDraft {
   static WorldbookOverviewEntry _entryToProjection(WorldInfoEntryModel entry) {
     return WorldbookOverviewEntry(
       id: entry.uid,
+      legacyId: entry.id,
       uid: entry.uid,
       comment: entry.comment,
       content: entry.content,
@@ -413,6 +476,7 @@ class WorldBookDraft {
         order: entry.order,
         depth: entry.depth,
         insertionOrder: entry.insertionOrder,
+        outletName: entry.outletName,
       ),
       activation: WorldbookOverviewEntryActivation(
         probability: entry.probability,
@@ -444,11 +508,17 @@ class WorldBookDraft {
         entryScanDepth: entry.scanDepth,
       ),
       characterFilter: _encodeCharacterFilter(entry.characterFilter),
+      automationId: entry.automationId,
+      addMemo: entry.addMemo,
+      vectorized: entry.vectorized,
+      displayIndex: entry.displayIndex,
+      isFavorite: entry.isFavorite,
+      extensions: Map<String, dynamic>.from(entry.extensions),
     );
   }
 
   static String _encodeCharacterFilter(Map<String, dynamic>? filter) {
-    if (filter == null || filter.isEmpty) {
+    if (filter == null) {
       return '';
     }
     return jsonEncode(filter);
@@ -466,6 +536,7 @@ class WorldBookDraft {
       'allowEntryCascade': allowEntryCascade,
       'tags': tags,
       'creatorNotes': creatorNotes,
+      if (author != null) 'author': author!.toJson(),
       'extensions': extensions,
       'entries': entries.map((entry) => entry.toJson()).toList(),
       'createdAt': createdAt.toUtc().toIso8601String(),

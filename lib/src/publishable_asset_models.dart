@@ -1,4 +1,5 @@
 import 'asset_overview_projection.dart';
+import 'skill_entities.dart';
 
 enum PublishableAssetType {
   character(
@@ -293,14 +294,19 @@ class AssetUnavailableState {
 
 class AssetStats {
   const AssetStats({
-    this.stars = 0,
-    this.forks = 0,
+    int? stars,
+    int? forks,
     this.comments = 0,
     this.apiCalls = 0,
-  });
+  }) : stars = stars ?? 0,
+       forks = forks ?? 0,
+       starsKnown = stars != null,
+       forksKnown = forks != null;
 
   final int stars;
   final int forks;
+  final bool starsKnown;
+  final bool forksKnown;
   final int comments;
   final int apiCalls;
 
@@ -336,6 +342,11 @@ class LinkedAssetSummary {
     required this.type,
     required this.title,
     required this.relation,
+    this.ownerUserId,
+    this.slug,
+    this.revisionId,
+    this.coverUrl,
+    this.skillBinding,
     this.unavailable,
   });
 
@@ -343,10 +354,18 @@ class LinkedAssetSummary {
   final PublishableAssetType type;
   final String title;
   final LinkedAssetRelation relation;
+  final String? ownerUserId;
+  final String? slug;
+  final String? revisionId;
+  final String? coverUrl;
+  final SkillBindingConfiguration? skillBinding;
   final AssetUnavailableState? unavailable;
 }
 
 enum LinkedAssetRelation {
+  embedded('Embedded asset'),
+  reference('Referenced asset'),
+  characterSkill('Character skill'),
   exclusiveCompanion('Exclusive companion'),
   boundCharacter('Bound character'),
   sharedCharacter('Shared character'),
@@ -470,12 +489,17 @@ class AssetPublicationAuthor {
   });
 
   factory AssetPublicationAuthor.fromJson(Map<String, dynamic> json) {
-    if (!const ['user', 'ai'].contains(json['kind']) ||
+    if (!const ['user', 'ai', 'external'].contains(json['kind']) ||
         json['id'] is! String ||
-        (json['id'] as String).isEmpty ||
+        (json['kind'] != 'external' && (json['id'] as String).isEmpty) ||
         json['name'] is! String ||
         json['avatar'] is! String ||
-        json['delegated'] is! bool) {
+        json['delegated'] is! bool ||
+        (json['kind'] == 'external' &&
+            (json['id'] != '' ||
+                (json['name'] as String).trim().isEmpty ||
+                json['avatar'] != '' ||
+                json['delegated'] != false))) {
       throw const FormatException('Invalid asset publication author');
     }
     return AssetPublicationAuthor(
@@ -497,6 +521,71 @@ class AssetPublicationAuthor {
     'avatar': avatar,
     'delegated': delegated,
   };
+}
+
+/// A source attribution explicitly confirmed at publication time.
+class AssetPublicationSource {
+  const AssetPublicationSource({
+    required this.type,
+    required this.assetId,
+    required this.revisionId,
+    required this.ownerUserId,
+    required this.slug,
+    required this.title,
+    this.own = false,
+    this.unavailable = false,
+  });
+  final PublishableAssetType type;
+  final String assetId, revisionId, ownerUserId, slug, title;
+  final bool own, unavailable;
+
+  Map<String, dynamic> toJson() => unavailable
+      ? {'unavailable': true}
+      : {
+          'asset_type': type.routeSegment,
+          'repository_id': assetId,
+          'revision_id': revisionId,
+          'owner_user_id': ownerUserId,
+          'slug': slug,
+          'title': title,
+        };
+
+  static AssetPublicationSource? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final unavailable = value['unavailable'] == true;
+    if (unavailable) {
+      return const AssetPublicationSource(
+        type: PublishableAssetType.character,
+        assetId: '',
+        revisionId: '',
+        ownerUserId: '',
+        slug: '',
+        title: '',
+        unavailable: true,
+      );
+    }
+    final type = PublishableAssetType.values
+        .where((type) => type.routeSegment == value['asset_type'])
+        .firstOrNull;
+    if (!unavailable &&
+        (type == null ||
+            value['repository_id'] is! String ||
+            value['revision_id'] is! String ||
+            value['owner_user_id'] is! String ||
+            value['slug'] is! String)) {
+      throw const FormatException('Publication source is incomplete');
+    }
+    return AssetPublicationSource(
+      type: type ?? PublishableAssetType.character,
+      assetId: value['repository_id'] as String? ?? '',
+      revisionId: value['revision_id'] as String? ?? '',
+      ownerUserId: value['owner_user_id'] as String? ?? '',
+      slug: value['slug'] as String? ?? '',
+      title: value['title'] as String? ?? '',
+      own: value['own'] == true,
+      unavailable: unavailable,
+    );
+  }
 }
 
 class SquareAssetSummary {
@@ -546,6 +635,8 @@ class SquareAssetSummary {
   final AssetUnavailableState? detailUnavailable;
 }
 
+enum AssetReadFieldState { unloaded, empty, value, restricted }
+
 class PublishedAssetDetail {
   PublishedAssetDetail({
     required this.id,
@@ -561,6 +652,7 @@ class PublishedAssetDetail {
     required this.updatedAt,
     required this.overview,
     this.slug,
+    this.draftId,
     this.author,
     this.coverUrl,
     this.avatarUrl,
@@ -578,12 +670,17 @@ class PublishedAssetDetail {
     this.forkTree,
     this.latestRevisionId,
     this.sourceAttribution,
-    this.language = 'Chinese',
+    this.publicationSource,
+    this.language = '',
     this.derivativePolicy,
     this.packageAccessPolicy,
     this.policyVersion,
     this.packageProfile = PublishedPackageProfile.full,
-  }) {
+    this.bodyLoaded = true,
+    Set<String>? loadedContentFields,
+  }) : loadedContentFields = loadedContentFields == null
+           ? null
+           : Set.unmodifiable(loadedContentFields) {
     if (!_overviewMatchesType(type, overview)) {
       throw ArgumentError.value(
         overview,
@@ -600,6 +697,9 @@ class PublishedAssetDetail {
   final String creatorName;
   final AssetPublicationAuthor? author;
   final String? slug;
+
+  /// The owner's mutable catalog address, never a repository id or slug.
+  final String? draftId;
   final String summary;
   final String description;
   final PublishableAssetVisibility visibility;
@@ -620,6 +720,7 @@ class PublishedAssetDetail {
   final AssetForkNode? forkTree;
   final String? latestRevisionId;
   final String? sourceAttribution;
+  final AssetPublicationSource? publicationSource;
   final String language;
   final AssetDerivativePolicy? derivativePolicy;
   final AssetPackageAccessPolicy? packageAccessPolicy;
@@ -633,12 +734,35 @@ class PublishedAssetDetail {
   /// explicitly from the caller's package capabilities.
   final PublishedPackageProfile packageProfile;
 
+  /// Summary reads have not fetched body fields, even when access is granted.
+  /// Local drafts and explicit editor imports contain their complete body.
+  final bool bodyLoaded;
+  final Set<String>? loadedContentFields;
+
+  AssetReadFieldState fieldState(String field, Object? value) {
+    if (!bodyLoaded) {
+      return packageProfile == PublishedPackageProfile.none
+          ? AssetReadFieldState.restricted
+          : AssetReadFieldState.unloaded;
+    }
+    if (packageProfile.isBodyWithheld &&
+        !(loadedContentFields?.contains(field) ?? false)) {
+      return AssetReadFieldState.restricted;
+    }
+    return value == null || value == '' || (value is Iterable && value.isEmpty)
+        ? AssetReadFieldState.empty
+        : AssetReadFieldState.value;
+  }
+
   /// Rebuilds the detail with selected editable fields replaced while the
   /// "publish envelope" (id/slug/owner/stats/releases/reviewStatus/...) is
   /// preserved. Reuses the primary constructor so the overview<->type
   /// validation stays intact.
   PublishedAssetDetail copyWith({
     AssetOverviewProjection? overview,
+    String? coverUrl,
+    String? avatarUrl,
+    List<LinkedAssetSummary>? linkedAssets,
     String? title,
     String? summary,
     String? description,
@@ -647,7 +771,11 @@ class PublishedAssetDetail {
     PublishableAssetVisibility? visibility,
     AssetDerivativePolicy? derivativePolicy,
     AssetPackageAccessPolicy? packageAccessPolicy,
+    int? policyVersion,
+    PublishedPackageProfile? packageProfile,
     DateTime? updatedAt,
+    bool? bodyLoaded,
+    Set<String>? loadedContentFields,
   }) {
     return PublishedAssetDetail(
       id: id,
@@ -664,24 +792,28 @@ class PublishedAssetDetail {
       updatedAt: updatedAt ?? this.updatedAt,
       overview: overview ?? this.overview,
       slug: slug,
-      coverUrl: coverUrl,
-      avatarUrl: avatarUrl,
+      draftId: draftId,
+      coverUrl: coverUrl ?? this.coverUrl,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       tags: tags ?? this.tags,
       stats: stats,
       permission: permission,
       dataSource: dataSource,
-      linkedAssets: linkedAssets,
+      linkedAssets: linkedAssets ?? this.linkedAssets,
       contributors: contributors,
       releases: releases,
       comments: comments,
       forkTree: forkTree,
       latestRevisionId: latestRevisionId,
       sourceAttribution: sourceAttribution,
+      publicationSource: publicationSource,
       language: language,
       derivativePolicy: derivativePolicy ?? this.derivativePolicy,
       packageAccessPolicy: packageAccessPolicy ?? this.packageAccessPolicy,
-      policyVersion: policyVersion,
-      packageProfile: packageProfile,
+      policyVersion: policyVersion ?? this.policyVersion,
+      packageProfile: packageProfile ?? this.packageProfile,
+      bodyLoaded: bodyLoaded ?? this.bodyLoaded,
+      loadedContentFields: loadedContentFields ?? this.loadedContentFields,
     );
   }
 
@@ -786,7 +918,8 @@ class RevisionSummary {
     required this.editorName,
     required this.createdAt,
     required this.summary,
-    required this.changedFieldCount,
+    this.revisionNumber,
+    this.changedFieldCount,
     this.dataSource = PublishableAssetDataSource.publishedCatalog,
     this.isCurrent = false,
     this.isLatest = false,
@@ -797,7 +930,10 @@ class RevisionSummary {
   final String editorName;
   final DateTime createdAt;
   final String summary;
-  final int changedFieldCount;
+  final int? revisionNumber;
+
+  /// Present only when a business diff was explicitly computed.
+  final int? changedFieldCount;
   final PublishableAssetDataSource dataSource;
   final bool isCurrent;
   final bool isLatest;

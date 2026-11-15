@@ -173,4 +173,49 @@ void main() {
       expect(overview.scan.recursiveScanning, isFalse);
     });
   });
+
+  group('WorldbookOverviewMedia single-cover contract', () {
+    test('withMedia persists the linked character and background intent', () {
+      final draft = _draft().withMedia(
+        const WorldbookOverviewMedia(
+          coverUrl: 'hash-cover',
+          coverCharacterId: 'char-1',
+          coverAsBackground: true,
+          backgroundUrl: 'hash-cover',
+        ),
+      );
+
+      final media = draft.media;
+      expect(media.coverUrl, 'hash-cover');
+      expect(media.coverCharacterId, 'char-1');
+      expect(media.coverAsBackground, isTrue);
+      expect(media.backgroundUrl, 'hash-cover');
+    });
+
+    test('a legacy background equal to the cover enables the backdrop', () {
+      final draft = _draft().copyWith(
+        extensions: <String, dynamic>{
+          WorldBookDraft.mediaExtensionKey: <String, dynamic>{
+            'cover': 'hash-cover',
+            'background': 'hash-cover',
+          },
+        },
+      );
+
+      expect(draft.media.coverAsBackground, isTrue);
+    });
+
+    test('an unrelated legacy background is not implicitly promoted', () {
+      final draft = _draft().copyWith(
+        extensions: <String, dynamic>{
+          WorldBookDraft.mediaExtensionKey: <String, dynamic>{
+            'cover': 'hash-cover',
+            'background': 'hash-other',
+          },
+        },
+      );
+
+      expect(draft.media.coverAsBackground, isFalse);
+    });
+  });
 }

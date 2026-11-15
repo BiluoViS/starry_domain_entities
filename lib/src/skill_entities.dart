@@ -88,6 +88,55 @@ class SkillFile {
   };
 }
 
+/// Reader metadata does not imply that files are available for execution.
+class SkillReadMetadata {
+  SkillReadMetadata({
+    required this.displayName,
+    required this.summary,
+    required this.scope,
+    required List<String> tags,
+    required List<String> eagerPaths,
+    required List<String> requiredTools,
+  }) : tags = List.unmodifiable(tags),
+       eagerPaths = List.unmodifiable(eagerPaths),
+       requiredTools = List.unmodifiable(requiredTools) {
+    for (final path in eagerPaths) {
+      validateSkillPath(path);
+    }
+  }
+
+  factory SkillReadMetadata.fromJson(Map<String, dynamic> json) =>
+      SkillReadMetadata(
+        displayName: _text(json, 'display_name', allowEmpty: true),
+        summary: _text(json, 'summary', allowEmpty: true),
+        scope: _enumValue(
+          SkillScope.values,
+          json['scope'],
+          (value) => value.wireValue,
+          SkillScope.general,
+        ),
+        tags: _strings(json['tags']),
+        eagerPaths: _strings(json['eager_paths']),
+        requiredTools: _strings(json['required_tools']),
+      );
+
+  factory SkillReadMetadata.fromSkill(SkillAsset skill) => SkillReadMetadata(
+    displayName: skill.displayName,
+    summary: skill.summary,
+    scope: skill.scope,
+    tags: skill.tags,
+    eagerPaths: skill.eagerPaths,
+    requiredTools: skill.requiredTools,
+  );
+
+  final String displayName;
+  final String summary;
+  final SkillScope scope;
+  final List<String> tags;
+  final List<String> eagerPaths;
+  final List<String> requiredTools;
+}
+
 /// Multi-file guidance. Display metadata is independent of the original
 /// standard document; runtime instructions always come from its file tree.
 class SkillAsset {

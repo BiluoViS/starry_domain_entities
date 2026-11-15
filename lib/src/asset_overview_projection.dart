@@ -1,3 +1,6 @@
+import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+    show CharacterDepthPrompt;
+
 import 'skill_entities.dart';
 
 sealed class AssetOverviewProjection {
@@ -5,10 +8,15 @@ sealed class AssetOverviewProjection {
 }
 
 final class SkillAssetOverviewProjection extends AssetOverviewProjection {
-  const SkillAssetOverviewProjection({this.skill});
+  const SkillAssetOverviewProjection({this.skill, this.readMetadata});
 
-  /// Absent when the server withheld the full package.
+  /// Present only when the complete file tree is available.
   final SkillAsset? skill;
+  final SkillReadMetadata? readMetadata;
+
+  SkillReadMetadata? get metadata =>
+      readMetadata ??
+      (skill == null ? null : SkillReadMetadata.fromSkill(skill!));
 }
 
 final class CollectionAssetOverviewProjection extends AssetOverviewProjection {
@@ -29,6 +37,7 @@ final class CharacterAssetOverviewProjection extends AssetOverviewProjection {
     required this.behavior,
     required this.media,
     required this.advanced,
+    this.isComplete = false,
     this.safety = const CharacterOverviewSafety(nsfwLevel: 0),
   });
 
@@ -38,6 +47,7 @@ final class CharacterAssetOverviewProjection extends AssetOverviewProjection {
   final CharacterOverviewMedia media;
   final CharacterOverviewAdvanced advanced;
   final CharacterOverviewSafety safety;
+  final bool isComplete;
 }
 
 final class CharacterOverviewBasic {
@@ -99,7 +109,7 @@ final class CharacterOverviewAdvanced {
 
   final String systemPrompt;
   final String postHistoryInstructions;
-  final String depthPrompt;
+  final CharacterDepthPrompt? depthPrompt;
   final double? groupChatTalkativeness;
 
   /// Author-facing notes carried by the character card body.
@@ -134,6 +144,9 @@ final class WorldbookAssetOverviewProjection extends AssetOverviewProjection {
     required this.relation,
     required this.entries,
     this.media = const WorldbookOverviewMedia(),
+    this.isComplete = false,
+    this.creatorNotes = '',
+    this.extensions = const <String, dynamic>{},
   }) {
     _validateScan(scan);
     _validateEntries(entries);
@@ -143,6 +156,9 @@ final class WorldbookAssetOverviewProjection extends AssetOverviewProjection {
   final WorldbookOverviewScan scan;
   final WorldbookOverviewRelation relation;
   final List<WorldbookOverviewEntry> entries;
+  final bool isComplete;
+  final String creatorNotes;
+  final Map<String, dynamic> extensions;
 
   /// Published media slots. Worldbooks previously had no media channel at all,
   /// so a published cover could only appear on a square card and never on the
@@ -223,12 +239,24 @@ final class WorldbookOverviewMedia {
     this.coverUrl,
     this.illustrationUrl,
     this.backgroundUrl,
+    this.coverCharacterId,
+    this.coverAsBackground = false,
   });
 
   final String? avatarUrl;
   final String? coverUrl;
   final String? illustrationUrl;
   final String? backgroundUrl;
+
+  /// Character whose saved cover this book follows, or null for a custom cover.
+  ///
+  /// Worldbooks author a single cover; the remaining character-style slots stay
+  /// in the shape only so published manifests written before this field existed
+  /// still round-trip.
+  final String? coverCharacterId;
+
+  /// Whether the cover doubles as the detail page background.
+  final bool coverAsBackground;
 }
 
 final class WorldbookOverviewScan {
@@ -274,6 +302,13 @@ final class WorldbookOverviewEntry {
     required this.group,
     required this.recursion,
     required this.characterFilter,
+    this.legacyId,
+    this.automationId = '',
+    this.addMemo = false,
+    this.vectorized,
+    this.displayIndex = 0,
+    this.isFavorite = false,
+    this.extensions = const <String, dynamic>{},
   });
 
   final String id;
@@ -289,6 +324,13 @@ final class WorldbookOverviewEntry {
   final WorldbookOverviewEntryGroup group;
   final WorldbookOverviewEntryRecursion recursion;
   final String characterFilter;
+  final int? legacyId;
+  final String automationId;
+  final bool addMemo;
+  final Object? vectorized;
+  final int displayIndex;
+  final bool isFavorite;
+  final Map<String, dynamic> extensions;
 }
 
 final class WorldbookOverviewEntryTrigger {
@@ -308,6 +350,7 @@ final class WorldbookOverviewEntryPlacement {
     required this.order,
     required this.depth,
     required this.insertionOrder,
+    this.outletName = '',
   });
 
   final String position;
@@ -315,6 +358,7 @@ final class WorldbookOverviewEntryPlacement {
   final int order;
   final int depth;
   final int insertionOrder;
+  final String outletName;
 }
 
 final class WorldbookOverviewEntryActivation {

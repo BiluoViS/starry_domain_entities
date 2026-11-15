@@ -6,6 +6,9 @@
 /// (`CharacterDepthPrompt` is referenced by [CharacterDraft]).
 library;
 
+export 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+    show CharacterDepthPrompt;
+
 export 'src/asset_overview_projection.dart';
 export 'src/publishable_asset_models.dart';
 export 'src/preset_entities.dart';
