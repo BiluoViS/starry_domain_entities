@@ -1,3 +1,5 @@
+import 'asset_cover.dart';
+
 /// A collection groups independently editable resources. Membership never
 /// changes the character's own worldbook or Skill bindings.
 class AssetCollection {
@@ -6,7 +8,9 @@ class AssetCollection {
     required this.name,
     this.description = '',
     List<String> tags = const [],
-  }) : tags = List.unmodifiable(tags);
+    String? coverContentHash,
+  }) : tags = List.unmodifiable(tags),
+       coverContentHash = validateAssetCoverHash(coverContentHash);
 
   factory AssetCollection.fromJson(Map<String, dynamic> json) =>
       AssetCollection(
@@ -14,18 +18,21 @@ class AssetCollection {
         name: json['name'] as String,
         description: json['description'] as String? ?? '',
         tags: (json['tags'] as List?)?.cast<String>() ?? const [],
+        coverContentHash: json['cover_content_hash'] as String?,
       );
 
   final String id;
   final String name;
   final String description;
   final List<String> tags;
+  final String? coverContentHash;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'description': description,
     'tags': tags,
+    if (coverContentHash != null) 'cover_content_hash': coverContentHash,
   };
 }
 

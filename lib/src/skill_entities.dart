@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
     show CodexSkillDocument, codexParseSkill;
 
+import 'asset_cover.dart';
+import 'character_draft.dart' show DraftField;
+
 enum SkillScope {
   general('general'),
   characterBound('character_bound');
@@ -99,8 +102,10 @@ class SkillAsset {
     List<String> requiredTools = const [],
     this.sourceRepositoryId,
     this.sourceRevisionId,
+    String? coverContentHash,
     Map<String, dynamic> annotations = const {},
-  }) : files = List.unmodifiable(files),
+  }) : coverContentHash = validateAssetCoverHash(coverContentHash),
+       files = List.unmodifiable(files),
        tags = List.unmodifiable(tags),
        eagerPaths = List.unmodifiable(eagerPaths),
        requiredTools = List.unmodifiable(requiredTools),
@@ -141,6 +146,7 @@ class SkillAsset {
     requiredTools: _strings(json['required_tools']),
     sourceRepositoryId: json['source_repository_id'] as String?,
     sourceRevisionId: json['source_revision_id'] as String?,
+    coverContentHash: json['cover_content_hash'] as String?,
     annotations: (json['annotations'] as Map?)?.cast<String, dynamic>() ?? {},
   );
 
@@ -154,6 +160,7 @@ class SkillAsset {
   final List<String> requiredTools;
   final String? sourceRepositoryId;
   final String? sourceRevisionId;
+  final String? coverContentHash;
   final Map<String, dynamic> annotations;
 
   SkillFile? file(String path) {
@@ -199,6 +206,7 @@ class SkillAsset {
     List<String>? tags,
     List<String>? eagerPaths,
     List<String>? requiredTools,
+    DraftField<String?>? coverContentHash,
   }) => SkillAsset(
     id: id ?? this.id,
     displayName: displayName ?? this.displayName,
@@ -210,6 +218,9 @@ class SkillAsset {
     requiredTools: requiredTools ?? this.requiredTools,
     sourceRepositoryId: sourceRepositoryId,
     sourceRevisionId: sourceRevisionId,
+    coverContentHash: coverContentHash == null
+        ? this.coverContentHash
+        : coverContentHash.value,
     annotations: annotations,
   );
 
@@ -224,6 +235,7 @@ class SkillAsset {
     'files': files.map((file) => file.toJson()).toList(),
     if (sourceRepositoryId != null) 'source_repository_id': sourceRepositoryId,
     if (sourceRevisionId != null) 'source_revision_id': sourceRevisionId,
+    if (coverContentHash != null) 'cover_content_hash': coverContentHash,
     'annotations': annotations,
   };
 }
