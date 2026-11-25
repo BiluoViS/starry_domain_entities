@@ -19,8 +19,7 @@ class DraftField<T> {
 /// and the character-card codec's v2/v3 `data.extensions.talkativeness` reader.
 /// A [num] is taken verbatim; anything else is parsed from its string form;
 /// `null`, a non-numeric string, or NaN collapses to the neutral 0.5; the
-/// result is clamped into [0.0, 1.0]. There is no legacy `extensions` fallback
-/// on purpose: the free-form bag is deleted.
+/// result is clamped into [0.0, 1.0].
 double parseTalkativeness(Object? raw) {
   final parsed = raw is num
       ? raw.toDouble()

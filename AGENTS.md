@@ -94,9 +94,7 @@ dart test
 dart format --set-exit-if-changed .
 ```
 
-三条当前全绿(无 issue、154 用例全过；前提是本仓的 format 改动已提交)。
-CI 不检查本包格式(详见 `starry_prompt_compiler/AGENTS.md` 第 4 节),
-提交前自己跑。
+验证以当前命令结果为准。GitHub Actions 已停用；本地完成格式检查。
 
 本包被 codec 与 injection_service 依赖,改公开类型后至少在这两个包跑一次
 `dart analyze`,再回主工程验证。
@@ -108,4 +106,4 @@ CI 不检查本包格式(详见 `starry_prompt_compiler/AGENTS.md` 第 4 节),
   旧数据还能不能读。
 - 判断某个类型"没人用"时,注意它可能只被**文档注释引用为架构契约**
   (`PublishableAssetTypeDomainDescriptor` 就是这种),这类不等于死代码。
-- 不在工作区根目录 `D:\Starry-1.07` 下创建任何文件,规则见根目录 `AGENTS.md`。
+- 临时产物放系统临时目录，正式交付遵守工作区 `AGENTS.md`。
