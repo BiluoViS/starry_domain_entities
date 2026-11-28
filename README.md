@@ -8,13 +8,17 @@ Dart data models for Starry characters, worldbooks, presets, Skills, and collect
 
 ## Quick start
 
-Use Dart 3.9.2 or later. Clone this repository and [Starry Prompt Compiler](https://github.com/allenvissong-source/starry_prompt_compiler) into the same parent directory, keeping their repository names. Run `dart pub get` in this repository.
+Use Dart 3.9.2 or later. Clone this repository and run `dart pub get`. Dependencies use fixed Git commits recorded in `pubspec.yaml`.
 
-Add this package as a local dependency in your Dart project, then import its public library:
+Add this package as a Git dependency pinned to a published commit in your Dart project, then import its public library:
 
 ```dart
 import 'package:starry_domain_entities/starry_domain_entities.dart';
 ```
+
+For local development, clone the dependencies alongside this repository, copy [`pubspec_overrides.yaml.example`](pubspec_overrides.yaml.example) to `pubspec_overrides.yaml`, and run `dart pub get`. The override file is ignored by Git.
+
+When publishing dependency changes, publish compiler → entities in order and set the compiler dependency's Git ref to its published commit.
 
 ## License
 
