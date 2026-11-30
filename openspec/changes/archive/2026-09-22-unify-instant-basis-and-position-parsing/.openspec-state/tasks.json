@@ -781,7 +781,7 @@
           "id": "1babff49-645d-4d2d-9b38-96aec9ff32ff",
           "kind": "build",
           "source": "executed",
-          "summary": "dart analyze executed in starry_character_card_codec (the dependent package that imports starry_domain_entities) this round: No issues found. The UTC-basis and position-parser changes in the dependency introduce no analyzer errors into the codec. Repo on Windows file:///C:/ package_config (no WSL pub get run).",
+          "summary": "dart analyze executed in starry_character_card_codec (the dependent package that imports starry_domain_entities) this round: No issues found. The UTC-basis and position-parser changes in the dependency introduce no analyzer errors into the codec.",
           "command": "dart analyze (in starry_character_card_codec)",
           "exitCode": 0,
           "recordedAt": "2026-09-20T07:19:33.674Z"
@@ -826,7 +826,7 @@
         "6. Cross-package verification"
       ],
       "ordinal": 29,
-      "description": "6.4 `flutter analyze` and `flutter test` in `Starry-Flutter-Frontend`",
+      "description": "6.4 `flutter analyze` and `flutter test` in `starry`",
       "sourceClaim": "in_progress",
       "sourceFingerprint": "1c3f1c1ef0cd8a276032eb1ae2bb22d3ed33acf8ee4eb56fbc82f6aca4b77eda",
       "state": "verified",
@@ -836,7 +836,7 @@
           "kind": "build",
           "source": "executed",
           "summary": "Host repo gates executed this round against the released dependency: flutter analyze = 0 errors / 0 warnings / 18 info (no new errors or warnings introduced); flutter test = 3147 passed / 2 skipped / 4 failed. The 4 pre-existing failures are unchanged from the main-repo baseline and are not regressions from this package's UTC-basis / position-parser change. The consuming app builds and its existing test suite still passes against the new dependency.",
-          "command": "flutter analyze; flutter test (in Starry-Flutter-Frontend host repo)",
+          "command": "flutter analyze; flutter test (in starry host repo)",
           "exitCode": 0,
           "recordedAt": "2026-09-20T07:20:57.744Z"
         }

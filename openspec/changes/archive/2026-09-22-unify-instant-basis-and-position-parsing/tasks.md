@@ -43,7 +43,7 @@
 - [~] 6.1 `dart analyze`, `dart test` and `dart format --set-exit-if-changed .` in this package. CI does not check this package's formatting, so it must be run locally
 - [~] 6.2 `dart analyze` in `starry_character_card_codec` — it depends on this package
 - [~] 6.3 `dart analyze` in `starry_injection_service` — same
-- [~] 6.4 `flutter analyze` and `flutter test` in `Starry-Flutter-Frontend`
+- [~] 6.4 `flutter analyze` and `flutter test` in `starry`
 - [~] 6.5 Measure how many real worldbook entries the position change actually moves, rather than assuming the blast radius is small
 - [~] 6.6 Coordinate with the `starry_prompt_compiler` change so both packages land on the same instant basis
 
