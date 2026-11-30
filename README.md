@@ -4,7 +4,9 @@
 <h1 align="center">Starry Domain Entities</h1>
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-Dart data models for Starry characters, worldbooks, presets, Skills, and collections. Dart and Flutter apps can share the same models and JSON formats.
+Dart data models for Starry characters, worldbooks, presets, Skills, collections, and media references. Dart and Flutter apps can share the same models and JSON formats.
+
+`AppMediaSource` distinguishes content, server references, external URLs, bundled assets and local inputs. `MediaAssetAddress` distinguishes current asset slots from immutable published revision files. Storage, execution and access checks remain with the caller.
 
 ## Quick start
 

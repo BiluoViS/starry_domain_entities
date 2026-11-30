@@ -19,3 +19,5 @@ export 'src/resource_entities.dart';
 export 'src/world_book_models.dart';
 export 'src/character_draft.dart';
 export 'src/world_book_draft.dart';
+export 'src/media_reference.dart';
+export 'src/media_asset_address.dart';

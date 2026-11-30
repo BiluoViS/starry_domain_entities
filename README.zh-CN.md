@@ -4,7 +4,9 @@
 <h1 align="center">Starry Domain Entities</h1>
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-Starry 资产的 Dart 数据模型，覆盖角色、世界书、预设、Skill 和合集。可在 Dart 或 Flutter 应用中使用同一套实体和 JSON 表示。
+Starry 资产的 Dart 数据模型，覆盖角色、世界书、预设、Skill、合集和媒体引用。可在 Dart 或 Flutter 应用中使用同一套实体和 JSON 表示。
+
+`AppMediaSource` 区分内容、服务端引用、外链、内置资源和本地输入。`MediaAssetAddress` 区分当前资产槽位和正式修订文件。存储、执行和访问资格由调用方负责。
 
 ## 快速开始
 
