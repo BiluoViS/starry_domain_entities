@@ -205,6 +205,9 @@ class WorldBookDraft {
       order: source.placement.order,
       depth: source.placement.depth,
       insertionOrder: source.placement.insertionOrder,
+      budgetPriority: source.placement.budgetPriority,
+      eligibility: source.eligibility,
+      unitProjections: source.unitProjections,
       outletName: source.placement.outletName,
       probability: source.activation.probability,
       useProbability: source.activation.useProbability,
@@ -466,6 +469,8 @@ class WorldBookDraft {
       comment: entry.comment,
       content: entry.content,
       enabled: entry.enabled,
+      eligibility: entry.eligibility,
+      unitProjections: entry.unitProjections,
       trigger: WorldbookOverviewEntryTrigger(
         keys: List<String>.from(entry.keys),
         secondaryKeys: List<String>.from(entry.secondaryKeys),
@@ -476,6 +481,7 @@ class WorldBookDraft {
         order: entry.order,
         depth: entry.depth,
         insertionOrder: entry.insertionOrder,
+        budgetPriority: entry.budgetPriority,
         outletName: entry.outletName,
       ),
       activation: WorldbookOverviewEntryActivation(

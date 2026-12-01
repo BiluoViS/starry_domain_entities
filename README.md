@@ -8,6 +8,10 @@ Dart data models for Starry characters, worldbooks, presets, Skills, collections
 
 `AppMediaSource` distinguishes content, server references, external URLs, bundled assets and local inputs. `MediaAssetAddress` distinguishes current asset slots from immutable published revision files. Storage, execution and access checks remain with the caller.
 
+Character drafts and overview projections retain group-only greetings independently of alternate greetings.
+
+Worldbook entries preserve eligibility, scoped projection identities and budget priority. Bindings may pin a revision and content digest; hosts must reject changed content until the author explicitly selects a new revision.
+
 ## Quick start
 
 Use Dart 3.9.2 or later. Clone this repository and run `dart pub get`. Dependencies use fixed Git commits recorded in `pubspec.yaml`.

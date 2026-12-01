@@ -1,5 +1,9 @@
 import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
-    show CharacterDepthPrompt;
+    show
+        CharacterDepthPrompt,
+        LoreConditionDefinition,
+        LoreEligibility,
+        PromptUnitIdentity;
 
 import 'skill_entities.dart';
 
@@ -76,10 +80,12 @@ final class CharacterOverviewBehavior {
     required this.firstMessage,
     required this.alternateGreetings,
     required this.exampleMessages,
+    this.groupOnlyGreetings = const [],
   });
 
   final String firstMessage;
   final List<String> alternateGreetings;
+  final List<String> groupOnlyGreetings;
   final String exampleMessages;
 }
 
@@ -105,6 +111,7 @@ final class CharacterOverviewAdvanced {
     required this.groupChatTalkativeness,
     this.creatorNotes = '',
     this.characterVersion = '',
+    this.loreConditions = const {},
   });
 
   final String systemPrompt;
@@ -117,6 +124,7 @@ final class CharacterOverviewAdvanced {
 
   /// Card body version string (`character_version` in the manifest content).
   final String characterVersion;
+  final Map<String, LoreConditionDefinition> loreConditions;
 }
 
 final class CharacterOverviewSafety {
@@ -303,6 +311,8 @@ final class WorldbookOverviewEntry {
     required this.recursion,
     required this.characterFilter,
     this.legacyId,
+    this.eligibility,
+    this.unitProjections = const [],
     this.automationId = '',
     this.addMemo = false,
     this.vectorized,
@@ -325,6 +335,8 @@ final class WorldbookOverviewEntry {
   final WorldbookOverviewEntryRecursion recursion;
   final String characterFilter;
   final int? legacyId;
+  final LoreEligibility? eligibility;
+  final List<PromptUnitIdentity> unitProjections;
   final String automationId;
   final bool addMemo;
   final Object? vectorized;
@@ -350,6 +362,7 @@ final class WorldbookOverviewEntryPlacement {
     required this.order,
     required this.depth,
     required this.insertionOrder,
+    this.budgetPriority = 0,
     this.outletName = '',
   });
 
@@ -358,6 +371,7 @@ final class WorldbookOverviewEntryPlacement {
   final int order;
   final int depth;
   final int insertionOrder;
+  final int budgetPriority;
   final String outletName;
 }
 

@@ -1,3 +1,6 @@
+import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+    show Worldbook, worldbookContentDigest;
+
 /// How a bound worldbook is attached to its owner.
 ///
 /// This is the binding's identity, not one of its attributes: `embedded` means
@@ -62,6 +65,8 @@ class CharacterWorldbookBinding {
     required this.updatedAt,
     this.enabled = true,
     this.referenceType = WorldbookBindingReferenceType.reference,
+    this.pinnedRevision,
+    this.pinnedContentDigest,
   });
 
   /// Reads a binding from its wire form, as written by [toJson].
@@ -71,6 +76,11 @@ class CharacterWorldbookBinding {
   /// or worldbook is fatal — a binding that names no worldbook is not a
   /// degraded binding, it is not a binding.
   factory CharacterWorldbookBinding.fromJson(Map<String, dynamic> json) {
+    final revision = json['pinned_revision'];
+    final digest = json['pinned_content_digest'];
+    if ((revision == null) != (digest == null)) {
+      throw const FormatException('Pinned revision requires a content digest');
+    }
     return CharacterWorldbookBinding(
       id: _requiredString(json['id'], 'characterWorldbookBinding.id'),
       characterId: _requiredString(
@@ -84,6 +94,12 @@ class CharacterWorldbookBinding {
       // Absent means enabled: the backend column defaults to true, and a binding
       // that exists but does nothing is not a state any writer produces.
       enabled: json['enabled'] != false,
+      pinnedRevision: revision == null
+          ? null
+          : _requiredString(revision, 'pinned_revision'),
+      pinnedContentDigest: digest == null
+          ? null
+          : _requiredString(digest, 'pinned_content_digest'),
       referenceType: WorldbookBindingReferenceType.fromWire(
         json['reference_type'],
       ),
@@ -105,6 +121,13 @@ class CharacterWorldbookBinding {
 
   /// Whether the bound worldbook is part of this character or referenced by it.
   final WorldbookBindingReferenceType referenceType;
+  final String? pinnedRevision;
+  final String? pinnedContentDigest;
+
+  bool matchesPinnedContent(Worldbook book) => pinnedRevision == null
+      ? pinnedContentDigest == null
+      : pinnedRevision!.isNotEmpty &&
+            pinnedContentDigest == worldbookContentDigest(book);
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -123,6 +146,8 @@ class CharacterWorldbookBinding {
       worldbookId: worldbookId ?? this.worldbookId,
       enabled: enabled ?? this.enabled,
       referenceType: referenceType,
+      pinnedRevision: pinnedRevision,
+      pinnedContentDigest: pinnedContentDigest,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -140,6 +165,9 @@ class CharacterWorldbookBinding {
       'worldbook_id': worldbookId,
       'enabled': enabled,
       'reference_type': referenceType.wireValue,
+      if (pinnedRevision != null) 'pinned_revision': pinnedRevision,
+      if (pinnedContentDigest != null)
+        'pinned_content_digest': pinnedContentDigest,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };
@@ -153,6 +181,8 @@ class CharacterWorldbookBinding {
       other.worldbookId == worldbookId &&
       other.enabled == enabled &&
       other.referenceType == referenceType &&
+      other.pinnedRevision == pinnedRevision &&
+      other.pinnedContentDigest == pinnedContentDigest &&
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt;
 
@@ -163,6 +193,8 @@ class CharacterWorldbookBinding {
     worldbookId,
     enabled,
     referenceType,
+    pinnedRevision,
+    pinnedContentDigest,
     createdAt,
     updatedAt,
   );

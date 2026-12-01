@@ -2,6 +2,8 @@
 // This file contains models for creating and editing world books with all fields.
 
 import 'dart:math';
+import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+    show LoreEligibility, PromptUnitIdentity, parseUnitIdentities;
 
 /// Position conversion utilities.
 ///
@@ -417,6 +419,9 @@ class WorldInfoEntryModel {
     this.characterFilter,
     this.scanDepth,
     this.insertionOrder = 0,
+    this.budgetPriority = 0,
+    this.eligibility,
+    this.unitProjections = const [],
     this.vectorized,
     this.displayIndex = 0,
     this.isFavorite = false,
@@ -516,6 +521,11 @@ class WorldInfoEntryModel {
           ?.cast<String, dynamic>(),
       scanDepth: json['scan_depth'] as int? ?? stExtra?['scan_depth'] as int?,
       insertionOrder: json['insertion_order'] as int? ?? 0,
+      budgetPriority: json['budget_priority'] as int? ?? 0,
+      eligibility: json.containsKey('eligibility')
+          ? LoreEligibility.fromJson(json['eligibility'])
+          : null,
+      unitProjections: parseUnitIdentities(json['unit_projections']),
       vectorized: _preserveVectorizedValue(json['vectorized']),
       displayIndex: json['display_index'] as int? ?? 0,
       isFavorite: json['is_favorite'] as bool? ?? false,
@@ -589,6 +599,9 @@ class WorldInfoEntryModel {
   Map<String, dynamic>? characterFilter;
   int? scanDepth;
   int insertionOrder;
+  int budgetPriority;
+  LoreEligibility? eligibility;
+  List<PromptUnitIdentity> unitProjections;
   Object? vectorized;
   int displayIndex;
   bool isFavorite;
@@ -650,6 +663,12 @@ class WorldInfoEntryModel {
       'cooldown': cooldown,
       'delay': delay,
       'insertion_order': insertionOrder,
+      if (budgetPriority != 0) 'budget_priority': budgetPriority,
+      if (eligibility != null) 'eligibility': eligibility!.toJson(),
+      if (unitProjections.isNotEmpty)
+        'unit_projections': unitProjections
+            .map((item) => item.toJson())
+            .toList(),
       if (vectorized != null) 'vectorized': vectorized,
       if (characterFilter != null && characterFilter!.isNotEmpty)
         'character_filter': characterFilter,
@@ -695,6 +714,9 @@ class WorldInfoEntryModel {
     Object? characterFilter = _worldInfoFieldNoChange,
     Object? scanDepth = _worldInfoFieldNoChange,
     int? insertionOrder,
+    int? budgetPriority,
+    Object? eligibility = _worldInfoFieldNoChange,
+    List<PromptUnitIdentity>? unitProjections,
     Object? vectorized = _vectorizedNoChange,
     int? displayIndex,
     bool? isFavorite,
@@ -740,6 +762,15 @@ class WorldInfoEntryModel {
           ? this.scanDepth
           : scanDepth as int?,
       insertionOrder: insertionOrder ?? this.insertionOrder,
+      budgetPriority: budgetPriority ?? this.budgetPriority,
+      eligibility: identical(eligibility, _worldInfoFieldNoChange)
+          ? this.eligibility
+          : eligibility as LoreEligibility?,
+      unitProjections:
+          unitProjections ??
+          (content == null || content == this.content
+              ? this.unitProjections
+              : const []),
       vectorized: identical(vectorized, _vectorizedNoChange)
           ? this.vectorized
           : vectorized,

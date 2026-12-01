@@ -41,6 +41,7 @@ class CharacterDraft {
     this.firstMessage = '',
     this.exampleMessages = '',
     this.alternateGreetings = const [],
+    this.groupOnlyGreetings = const [],
     this.systemPrompt = '',
     this.historyInstructions = '',
     this.depthPrompt,
@@ -50,6 +51,7 @@ class CharacterDraft {
     this.creatorUserId = '',
     this.author,
     this.characterVersion = '1.0',
+    this.loreConditions = const {},
     this.embeddedWorldBookJson,
     this.coverPath,
     this.illustrationPath,
@@ -86,6 +88,10 @@ class CharacterDraft {
               .map((e) => e.toString())
               .toList(),
       systemPrompt: json['systemPrompt']?.toString() ?? '',
+      groupOnlyGreetings:
+          (json['groupOnlyGreetings'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .toList(),
       historyInstructions: json['historyInstructions']?.toString() ?? '',
       depthPrompt: json['depthPrompt'] is Map
           ? CharacterDepthPrompt.fromJson(
@@ -104,6 +110,7 @@ class CharacterDraft {
               Map<String, dynamic>.from(json['author'] as Map),
             ),
       characterVersion: json['characterVersion']?.toString() ?? '1.0',
+      loreConditions: parseLoreConditions(json['loreConditions']),
       embeddedWorldBookJson: (json['embeddedWorldBookJson'] as Map?)
           ?.cast<String, dynamic>(),
       coverPath: json['coverPath']?.toString(),
@@ -151,6 +158,10 @@ class CharacterDraft {
         projection.behavior.alternateGreetings,
       ),
       systemPrompt: projection.advanced.systemPrompt,
+      loreConditions: projection.advanced.loreConditions,
+      groupOnlyGreetings: List<String>.from(
+        projection.behavior.groupOnlyGreetings,
+      ),
       historyInstructions: projection.advanced.postHistoryInstructions,
       depthPrompt: projection.advanced.depthPrompt,
       tags: List<String>.from(projection.identity.tags),
@@ -186,6 +197,7 @@ class CharacterDraft {
       behavior: CharacterOverviewBehavior(
         firstMessage: firstMessage,
         alternateGreetings: List<String>.from(alternateGreetings),
+        groupOnlyGreetings: List<String>.from(groupOnlyGreetings),
         exampleMessages: exampleMessages,
       ),
       media:
@@ -203,6 +215,7 @@ class CharacterDraft {
         groupChatTalkativeness: talkativeness,
         creatorNotes: creatorNotes,
         characterVersion: characterVersion,
+        loreConditions: loreConditions,
       ),
     );
   }
@@ -240,6 +253,7 @@ class CharacterDraft {
   final String firstMessage;
   final String exampleMessages;
   final List<String> alternateGreetings;
+  final List<String> groupOnlyGreetings;
   final String systemPrompt;
   final String historyInstructions;
   final CharacterDepthPrompt? depthPrompt;
@@ -252,6 +266,7 @@ class CharacterDraft {
   final String creatorUserId;
   final AssetPublicationAuthor? author;
   final String characterVersion;
+  final Map<String, LoreConditionDefinition> loreConditions;
   final Map<String, dynamic>? embeddedWorldBookJson;
   final String? coverPath;
   final String? illustrationPath;
@@ -274,6 +289,7 @@ class CharacterDraft {
     String? firstMessage,
     String? exampleMessages,
     List<String>? alternateGreetings,
+    List<String>? groupOnlyGreetings,
     String? systemPrompt,
     String? historyInstructions,
     DraftField<CharacterDepthPrompt?>? depthPrompt,
@@ -283,6 +299,7 @@ class CharacterDraft {
     String? creatorUserId,
     AssetPublicationAuthor? author,
     String? characterVersion,
+    Map<String, LoreConditionDefinition>? loreConditions,
     DraftField<Map<String, dynamic>?>? embeddedWorldBookJson,
     DraftField<String?>? coverPath,
     DraftField<String?>? illustrationPath,
@@ -305,6 +322,8 @@ class CharacterDraft {
       firstMessage: firstMessage ?? this.firstMessage,
       exampleMessages: exampleMessages ?? this.exampleMessages,
       alternateGreetings: alternateGreetings ?? this.alternateGreetings,
+      groupOnlyGreetings: groupOnlyGreetings ?? this.groupOnlyGreetings,
+      loreConditions: loreConditions ?? this.loreConditions,
       systemPrompt: systemPrompt ?? this.systemPrompt,
       historyInstructions: historyInstructions ?? this.historyInstructions,
       depthPrompt: depthPrompt == null ? this.depthPrompt : depthPrompt.value,
@@ -351,6 +370,7 @@ class CharacterDraft {
       'firstMessage': firstMessage,
       'exampleMessages': exampleMessages,
       'alternateGreetings': alternateGreetings,
+      'groupOnlyGreetings': groupOnlyGreetings,
       'systemPrompt': systemPrompt,
       'historyInstructions': historyInstructions,
       'depthPrompt': depthPrompt?.toJson(),
@@ -360,6 +380,10 @@ class CharacterDraft {
       'creatorUserId': creatorUserId,
       if (author != null) 'author': author!.toJson(),
       'characterVersion': characterVersion,
+      if (loreConditions.isNotEmpty)
+        'loreConditions': loreConditions.map(
+          (id, value) => MapEntry(id, value.toJson()),
+        ),
       'embeddedWorldBookJson': embeddedWorldBookJson,
       'coverPath': coverPath,
       'illustrationPath': illustrationPath,
@@ -399,6 +423,7 @@ class CharacterDraft {
       'first_mes': firstMessage,
       'mes_example': exampleMessages,
       'alternate_greetings': alternateGreetings,
+      'group_only_greetings': groupOnlyGreetings,
       'system_prompt': systemPrompt,
       'post_history_instructions': historyInstructions,
       if (depthPrompt != null) 'depth_prompt': depthPrompt!.toJson(),
@@ -407,6 +432,10 @@ class CharacterDraft {
       'creator_user_id': creatorUserId,
       if (author != null) 'creator': author!.name,
       'character_version': characterVersion,
+      if (loreConditions.isNotEmpty)
+        'lore_conditions': loreConditions.map(
+          (id, value) => MapEntry(id, value.toJson()),
+        ),
       'extensions': extensions,
     };
     return {'spec': 'chara_card_v3', 'spec_version': '3.0', 'data': data};

@@ -1,4 +1,6 @@
 import 'package:starry_domain_entities/starry_domain_entities.dart';
+import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+    show LoreConditionDefinition;
 import 'package:test/test.dart';
 
 /// Character-card field-contract evidence for the draft entity.
@@ -21,6 +23,14 @@ void main() {
       firstMessage: 'Well met, traveller.',
       exampleMessages: '<START>\n{{user}}: hi',
       alternateGreetings: const <String>['Hey.'],
+      groupOnlyGreetings: const ['Hello everyone.'],
+      loreConditions: const {
+        'visit': LoreConditionDefinition(label: 'Visit'),
+        'clue': LoreConditionDefinition(
+          label: 'Clue',
+          requiresConditions: ['visit'],
+        ),
+      },
       systemPrompt: 'stay in character',
       historyInstructions: 'never break the fourth wall',
       depthPrompt: const CharacterDepthPrompt(
@@ -60,11 +70,39 @@ void main() {
     final restored = CharacterDraft.fromStorageJson(sample().toStorageJson());
 
     expect(restored.talkativeness, 0.8);
+    expect(restored.groupOnlyGreetings, ['Hello everyone.']);
+    expect(
+      CharacterDraft.fromProjection(
+        restored.toOverviewProjection(),
+        restored.id,
+      ).copyWith(name: 'Updated').groupOnlyGreetings,
+      ['Hello everyone.'],
+    );
     expect(restored.creatorNotes, 'long context recommended');
     expect(restored.characterVersion, '2.1.0');
     expect(restored.depthPrompt?.text, 'remember the vow');
     expect(restored.depthPrompt?.depth, 3);
     expect(restored.depthPrompt?.role, 'user');
+  });
+
+  test('overview editing preserves authored lore conditions', () {
+    final draft = sample();
+    final restored = CharacterDraft.fromProjection(
+      draft.toOverviewProjection(),
+      draft.id,
+    ).copyWith(name: 'Updated');
+    expect(
+      restored.loreConditions.map((id, value) => MapEntry(id, value.toJson())),
+      draft.loreConditions.map((id, value) => MapEntry(id, value.toJson())),
+    );
+  });
+
+  test('canonical export preserves authored lore conditions', () {
+    final draft = sample();
+    expect(
+      (draft.toCanonicalJson()['data'] as Map)['lore_conditions'],
+      draft.loreConditions.map((id, value) => MapEntry(id, value.toJson())),
+    );
   });
 
   test('a legacy extensions bag in storage json is not read back', () {
@@ -92,6 +130,7 @@ void main() {
     final data = canonical['data'] as Map<String, dynamic>;
     // v3 spellings live here and nowhere else.
     expect(data['first_mes'], 'Well met, traveller.');
+    expect(data['group_only_greetings'], ['Hello everyone.']);
     expect(data['mes_example'], contains('{{user}}: hi'));
     expect(data['creator_notes'], 'long context recommended');
     expect(data['character_version'], '2.1.0');
