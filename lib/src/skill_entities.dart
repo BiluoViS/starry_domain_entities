@@ -24,6 +24,52 @@ enum SkillActivation {
   final String wireValue;
 }
 
+enum SkillLoadMode {
+  eager('eager'),
+  conditionalOnly('conditional_only');
+
+  const SkillLoadMode(this.wireValue);
+  final String wireValue;
+}
+
+class SkillConditionalPaths {
+  SkillConditionalPaths({
+    required this.requiresCondition,
+    required List<String> files,
+    List<String> requiresConditions = const [],
+  }) : files = List.unmodifiable(files),
+       requiresConditions = List.unmodifiable(requiresConditions) {
+    if (requiresCondition.trim().isEmpty ||
+        files.isEmpty ||
+        files.toSet().length != files.length ||
+        requiresConditions.toSet().length != requiresConditions.length ||
+        requiresConditions.any((value) => value.trim().isEmpty)) {
+      throw const FormatException('Invalid conditional Skill paths');
+    }
+    for (final path in files) {
+      validateSkillPath(path);
+    }
+  }
+
+  factory SkillConditionalPaths.fromJson(Map<String, dynamic> json) =>
+      SkillConditionalPaths(
+        requiresCondition: _text(json, 'requires_condition'),
+        files: _strings(json['files']),
+        requiresConditions: _strings(json['requires_conditions']),
+      );
+
+  final String requiresCondition;
+  final List<String> files;
+  final List<String> requiresConditions;
+
+  Map<String, dynamic> toJson() => {
+    'requires_condition': requiresCondition,
+    'files': files,
+    if (requiresConditions.isNotEmpty)
+      'requires_conditions': requiresConditions,
+  };
+}
+
 /// A portable relative path. Reject ambiguous cross-platform spellings instead
 /// of rewriting them: two different archive entries must never become one file.
 String validateSkillPath(String path) {
@@ -97,10 +143,16 @@ class SkillReadMetadata {
     required List<String> tags,
     required List<String> eagerPaths,
     required List<String> requiredTools,
+    List<String>? hostedEagerPaths,
+    Map<String, SkillConditionalPaths> conditionalPaths = const {},
   }) : tags = List.unmodifiable(tags),
        eagerPaths = List.unmodifiable(eagerPaths),
+       hostedEagerPaths = hostedEagerPaths == null
+           ? null
+           : List.unmodifiable(hostedEagerPaths),
+       conditionalPaths = Map.unmodifiable(conditionalPaths),
        requiredTools = List.unmodifiable(requiredTools) {
-    for (final path in eagerPaths) {
+    for (final path in [...eagerPaths, ...?hostedEagerPaths]) {
       validateSkillPath(path);
     }
   }
@@ -117,6 +169,10 @@ class SkillReadMetadata {
         ),
         tags: _strings(json['tags']),
         eagerPaths: _strings(json['eager_paths']),
+        hostedEagerPaths: json.containsKey('hosted_eager_paths')
+            ? _requiredStrings(json['hosted_eager_paths'])
+            : null,
+        conditionalPaths: _conditionalPaths(json['conditional_paths']),
         requiredTools: _strings(json['required_tools']),
       );
 
@@ -126,6 +182,8 @@ class SkillReadMetadata {
     scope: skill.scope,
     tags: skill.tags,
     eagerPaths: skill.eagerPaths,
+    hostedEagerPaths: skill.hostedEagerPaths,
+    conditionalPaths: skill.conditionalPaths,
     requiredTools: skill.requiredTools,
   );
 
@@ -134,12 +192,45 @@ class SkillReadMetadata {
   final SkillScope scope;
   final List<String> tags;
   final List<String> eagerPaths;
+  final List<String>? hostedEagerPaths;
+  final Map<String, SkillConditionalPaths> conditionalPaths;
   final List<String> requiredTools;
 }
 
 /// Multi-file guidance. Display metadata is independent of the original
 /// standard document; runtime instructions always come from its file tree.
 class SkillAsset {
+  /// Forge's machine-readable path declarations use single-line JSON values
+  /// inside YAML frontmatter. Invalid declarations never become unrestricted
+  /// file access. Standard documents without these keys need only name/summary.
+  factory SkillAsset.fromFiles({
+    required String id,
+    required List<SkillFile> files,
+  }) {
+    final entry = files.where((file) => file.path == 'SKILL.md').firstOrNull;
+    final document = entry == null
+        ? null
+        : codexParseSkill(entry.readText()).document;
+    if (document == null) {
+      throw const FormatException('Invalid SKILL.md');
+    }
+    final fields = skillLoadingMetadata(entry!.readText());
+    return SkillAsset(
+      id: id,
+      displayName: document.name,
+      summary: document.description,
+      files: files,
+      scope: fields.containsKey('hosted_eager_paths')
+          ? SkillScope.characterBound
+          : SkillScope.general,
+      eagerPaths: _strings(fields['eager_paths']),
+      hostedEagerPaths: fields.containsKey('hosted_eager_paths')
+          ? _requiredStrings(fields['hosted_eager_paths'])
+          : null,
+      conditionalPaths: _conditionalPaths(fields['conditional_paths']),
+    )..validateForUse();
+  }
+
   SkillAsset({
     required this.id,
     required this.displayName,
@@ -148,6 +239,8 @@ class SkillAsset {
     this.scope = SkillScope.general,
     List<String> tags = const [],
     List<String> eagerPaths = const [],
+    List<String>? hostedEagerPaths,
+    Map<String, SkillConditionalPaths> conditionalPaths = const {},
     List<String> requiredTools = const [],
     this.sourceRepositoryId,
     this.sourceRevisionId,
@@ -157,6 +250,10 @@ class SkillAsset {
        files = List.unmodifiable(files),
        tags = List.unmodifiable(tags),
        eagerPaths = List.unmodifiable(eagerPaths),
+       hostedEagerPaths = hostedEagerPaths == null
+           ? null
+           : List.unmodifiable(hostedEagerPaths),
+       conditionalPaths = Map.unmodifiable(conditionalPaths),
        requiredTools = List.unmodifiable(requiredTools),
        annotations = _freezeSkillJson(annotations) as Map<String, dynamic> {
     final paths = <String>{};
@@ -173,6 +270,49 @@ class SkillAsset {
     }
     if (eagerPaths.toSet().length != eagerPaths.length) {
       throw const FormatException('Duplicate eager skill file');
+    }
+    final hosted = hostedEagerPaths ?? const <String>[];
+    if (hosted.toSet().length != hosted.length) {
+      throw const FormatException('Duplicate hosted eager skill file');
+    }
+    final conditionalFiles = <String>{};
+    for (final row in conditionalPaths.entries) {
+      if (row.key != row.value.requiresCondition ||
+          const {
+            'default',
+            'author_only',
+            'author-only',
+            'excluded',
+          }.contains(row.key)) {
+        throw const FormatException('Conditional Skill identity mismatch');
+      }
+      for (final path in row.value.files) {
+        if (!conditionalFiles.add(path) ||
+            eagerPaths.contains(path) ||
+            hosted.contains(path) ||
+            path == 'SKILL.md') {
+          throw const FormatException('Overlapping conditional Skill paths');
+        }
+      }
+    }
+    void visit(String id, Set<String> active) {
+      if (!active.add(id)) {
+        throw const FormatException('Cyclic Skill condition prerequisites');
+      }
+      for (final required
+          in conditionalPaths[id]?.requiresConditions ?? const <String>[]) {
+        visit(required, {...active});
+      }
+    }
+
+    for (final id in conditionalPaths.keys) {
+      visit(id, {});
+    }
+    for (final path in [...hosted, ...conditionalFiles]) {
+      validateSkillPath(path);
+      if (!files.any((file) => file.path == path)) {
+        throw const FormatException('Missing hosted or conditional Skill file');
+      }
     }
     if ((sourceRepositoryId == null) != (sourceRevisionId == null)) {
       throw const FormatException('Incomplete skill source revision');
@@ -192,6 +332,10 @@ class SkillAsset {
     ),
     tags: _strings(json['tags']),
     eagerPaths: _strings(json['eager_paths']),
+    hostedEagerPaths: json.containsKey('hosted_eager_paths')
+        ? _requiredStrings(json['hosted_eager_paths'])
+        : null,
+    conditionalPaths: _conditionalPaths(json['conditional_paths']),
     requiredTools: _strings(json['required_tools']),
     sourceRepositoryId: json['source_repository_id'] as String?,
     sourceRevisionId: json['source_revision_id'] as String?,
@@ -206,6 +350,8 @@ class SkillAsset {
   final SkillScope scope;
   final List<String> tags;
   final List<String> eagerPaths;
+  final List<String>? hostedEagerPaths;
+  final Map<String, SkillConditionalPaths> conditionalPaths;
   final List<String> requiredTools;
   final String? sourceRepositoryId;
   final String? sourceRevisionId;
@@ -229,21 +375,125 @@ class SkillAsset {
     if (document == null) {
       throw const FormatException('Supply a valid SKILL.md document');
     }
-    for (final path in eagerPaths) {
+    final declared = skillLoadingMetadata(file('SKILL.md')!.readText());
+    final metadata = toJson();
+    for (final field in declared.entries) {
+      final stored =
+          metadata[field.key] ??
+          (field.key == 'conditional_paths' ? const <String, dynamic>{} : null);
+      final declaredValue = field.key == 'conditional_paths'
+          ? _conditionalPaths(
+              field.value,
+            ).map((key, value) => MapEntry(key, value.toJson()))
+          : field.value;
+      if (jsonEncode(_orderedSkillJson(declaredValue)) !=
+          jsonEncode(_orderedSkillJson(stored))) {
+        throw FormatException(
+          'Skill loading metadata differs from SKILL.md: ${field.key}',
+        );
+      }
+    }
+    for (final path in {
+      ...eagerPaths,
+      ...?hostedEagerPaths,
+      for (final branch in conditionalPaths.values) ...branch.files,
+    }) {
       file(path)!.readText();
     }
   }
 
+  SkillAsset withDocumentLoadingMetadata() {
+    final entry = file('SKILL.md');
+    if (entry == null) return this;
+    final declared = skillLoadingMetadata(entry.readText());
+    return declared.isEmpty
+        ? this
+        : SkillAsset.fromJson({...toJson(), ...declared});
+  }
+
   /// Freezes the prompt-only portion; optional references remain available for
   /// explicit, scoped reads and are not silently bulk injected.
-  String instructionText() {
+  String instructionText({
+    bool hosted = false,
+    SkillLoadMode loadMode = SkillLoadMode.eager,
+    Set<String> unlockedConditions = const {},
+    Set<String> excludedPaths = const {},
+  }) {
     validateForUse();
+    final paths = runtimePaths(
+      hosted: hosted,
+      loadMode: loadMode,
+      unlockedConditions: unlockedConditions,
+    );
     return [
-      file('SKILL.md')!.readText(),
-      for (final path in eagerPaths)
-        if (path != 'SKILL.md')
+      if (!hosted ||
+          (hostedEagerPaths == null && loadMode == SkillLoadMode.eager))
+        file('SKILL.md')!.readText(),
+      for (final path in paths)
+        if (path != 'SKILL.md' && !excludedPaths.contains(path))
           '--- reference: $path ---\n${file(path)!.readText()}',
     ].join('\n\n');
+  }
+
+  List<String> runtimePaths({
+    bool hosted = false,
+    SkillLoadMode loadMode = SkillLoadMode.eager,
+    Set<String> unlockedConditions = const {},
+  }) {
+    if (!hosted) return eagerPaths;
+    bool unlocked(String id) =>
+        unlockedConditions.contains(id) &&
+        (conditionalPaths[id]?.requiresConditions.every(unlocked) ?? true);
+    return [
+      if (loadMode == SkillLoadMode.eager) ...?hostedEagerPaths,
+      if (loadMode == SkillLoadMode.eager && hostedEagerPaths == null)
+        ...eagerPaths,
+      for (final branch in conditionalPaths.values)
+        if (unlocked(branch.requiresCondition)) ...branch.files,
+    ];
+  }
+
+  /// The tool-visible tree obeys the same admission decision as eager text.
+  /// A hosted role exposes only its incremental files and a scoped entrypoint.
+  List<SkillFile> runtimeFiles({
+    bool hosted = false,
+    SkillLoadMode loadMode = SkillLoadMode.eager,
+    Set<String> unlockedConditions = const {},
+    Set<String> excludedPaths = const {},
+  }) {
+    validateForUse();
+    final admitted = runtimePaths(
+      hosted: hosted,
+      loadMode: loadMode,
+      unlockedConditions: unlockedConditions,
+    ).toSet()..removeAll(excludedPaths);
+    if (hosted &&
+        (hostedEagerPaths != null ||
+            loadMode == SkillLoadMode.conditionalOnly)) {
+      final parsed = document!;
+      return [
+        SkillFile.text(
+          'SKILL.md',
+          '---\nname: ${parsed.name}\n'
+              'description: ${parsed.description}\n---\n'
+              '${instructionText(hosted: true, loadMode: loadMode, unlockedConditions: unlockedConditions, excludedPaths: excludedPaths)}',
+        ),
+        for (final file in files)
+          if (admitted.contains(file.path) && file.path != 'SKILL.md') file,
+      ];
+    }
+    final withheld = {
+      for (final branch in conditionalPaths.values)
+        for (final path in branch.files)
+          if (!admitted.contains(path)) path,
+    };
+    return files
+        .where(
+          (file) =>
+              !withheld.contains(file.path) &&
+              !excludedPaths.contains(file.path),
+        )
+        .toList();
   }
 
   SkillAsset copyWith({
@@ -254,6 +504,8 @@ class SkillAsset {
     SkillScope? scope,
     List<String>? tags,
     List<String>? eagerPaths,
+    DraftField<List<String>?>? hostedEagerPaths,
+    Map<String, SkillConditionalPaths>? conditionalPaths,
     List<String>? requiredTools,
     DraftField<String?>? coverContentHash,
   }) => SkillAsset(
@@ -264,6 +516,10 @@ class SkillAsset {
     scope: scope ?? this.scope,
     tags: tags ?? this.tags,
     eagerPaths: eagerPaths ?? this.eagerPaths,
+    hostedEagerPaths: hostedEagerPaths == null
+        ? this.hostedEagerPaths
+        : hostedEagerPaths.value,
+    conditionalPaths: conditionalPaths ?? this.conditionalPaths,
     requiredTools: requiredTools ?? this.requiredTools,
     sourceRepositoryId: sourceRepositoryId,
     sourceRevisionId: sourceRevisionId,
@@ -280,6 +536,11 @@ class SkillAsset {
     'scope': scope.wireValue,
     'tags': tags,
     'eager_paths': eagerPaths,
+    if (hostedEagerPaths != null) 'hosted_eager_paths': hostedEagerPaths,
+    if (conditionalPaths.isNotEmpty)
+      'conditional_paths': {
+        for (final row in conditionalPaths.entries) row.key: row.value.toJson(),
+      },
     'required_tools': requiredTools,
     'files': files.map((file) => file.toJson()).toList(),
     if (sourceRepositoryId != null) 'source_repository_id': sourceRepositoryId,
@@ -287,6 +548,30 @@ class SkillAsset {
     if (coverContentHash != null) 'cover_content_hash': coverContentHash,
     'annotations': annotations,
   };
+}
+
+Map<String, dynamic> skillLoadingMetadata(String source) {
+  const keys = {'eager_paths', 'hosted_eager_paths', 'conditional_paths'};
+  final lines = source.trimLeft().split('\n');
+  if (lines.isEmpty || lines.first.trim() != '---') return {};
+  final fields = <String, dynamic>{};
+  for (final line in lines.skip(1)) {
+    if (line.trim() == '---') break;
+    if (line.startsWith(' ') || line.startsWith('\t')) continue;
+    final colon = line.indexOf(':');
+    if (colon < 0) continue;
+    final key = line.substring(0, colon).trim();
+    if (!keys.contains(key)) continue;
+    if (fields.containsKey(key)) {
+      throw FormatException('Duplicate Skill loading field: $key');
+    }
+    final value = jsonDecode(line.substring(colon + 1).trim());
+    if (value == null) {
+      throw FormatException('Invalid Skill loading field: $key');
+    }
+    fields[key] = value;
+  }
+  return fields;
 }
 
 /// Sparse settings applied in order: author, user, session, then current turn.
@@ -297,6 +582,7 @@ class SkillBindingConfiguration {
     this.required,
     this.sortOrder,
     this.purpose,
+    this.loadMode,
   });
 
   factory SkillBindingConfiguration.fromJson(Map<String, dynamic> json) {
@@ -316,6 +602,14 @@ class SkillBindingConfiguration {
           : _bool(json, 'required', false),
       sortOrder: json['sort_order'] as int?,
       purpose: json['purpose'] as String?,
+      loadMode: json['load_mode'] == null
+          ? null
+          : _enumValue<SkillLoadMode>(
+              SkillLoadMode.values,
+              json['load_mode'],
+              (value) => value.wireValue,
+              SkillLoadMode.eager,
+            ),
     );
   }
 
@@ -324,6 +618,7 @@ class SkillBindingConfiguration {
   final bool? required;
   final int? sortOrder;
   final String? purpose;
+  final SkillLoadMode? loadMode;
 
   SkillBindingConfiguration overlay(SkillBindingConfiguration next) =>
       SkillBindingConfiguration(
@@ -332,6 +627,7 @@ class SkillBindingConfiguration {
         required: next.required ?? required,
         sortOrder: next.sortOrder ?? sortOrder,
         purpose: next.purpose ?? purpose,
+        loadMode: next.loadMode ?? loadMode,
       );
 
   Map<String, dynamic> toJson() => {
@@ -340,6 +636,7 @@ class SkillBindingConfiguration {
     if (required != null) 'required': required,
     if (sortOrder != null) 'sort_order': sortOrder,
     if (purpose != null) 'purpose': purpose,
+    if (loadMode != null) 'load_mode': loadMode!.wireValue,
   };
 }
 
@@ -357,6 +654,7 @@ class CharacterSkillBinding {
     bool? required,
     int? sortOrder,
     String? purpose,
+    SkillLoadMode? loadMode,
   }) : recommendedConfiguration =
            recommendedConfiguration ??
            SkillBindingConfiguration.fromJson(
@@ -369,6 +667,7 @@ class CharacterSkillBinding {
          required: required,
          sortOrder: sortOrder,
          purpose: purpose,
+         loadMode: loadMode,
        ) {
     if (skillSnapshot.id != skillId) {
       throw const FormatException('Skill binding snapshot target mismatch');
@@ -393,6 +692,7 @@ class CharacterSkillBinding {
     required: json['required'] == null ? null : _bool(json, 'required', false),
     sortOrder: json['sort_order'] as int?,
     purpose: json['purpose'] as String?,
+    loadMode: SkillBindingConfiguration.fromJson(json).loadMode,
   );
 
   final String id;
@@ -416,6 +716,8 @@ class CharacterSkillBinding {
   bool get required => effectiveConfiguration().required ?? false;
   int get sortOrder => effectiveConfiguration().sortOrder ?? 0;
   String get purpose => effectiveConfiguration().purpose ?? '';
+  SkillLoadMode get loadMode =>
+      effectiveConfiguration().loadMode ?? SkillLoadMode.eager;
 
   CharacterSkillBinding copyWith({
     String? id,
@@ -428,6 +730,7 @@ class CharacterSkillBinding {
     bool? required,
     int? sortOrder,
     String? purpose,
+    SkillLoadMode? loadMode,
   }) => CharacterSkillBinding(
     id: id ?? this.id,
     characterId: characterId ?? this.characterId,
@@ -442,6 +745,7 @@ class CharacterSkillBinding {
     required: required ?? userConfiguration.required,
     sortOrder: sortOrder ?? userConfiguration.sortOrder,
     purpose: purpose ?? userConfiguration.purpose,
+    loadMode: loadMode ?? userConfiguration.loadMode,
   );
 
   Map<String, dynamic> toJson() => {
@@ -475,6 +779,15 @@ dynamic _freezeSkillJson(dynamic value) {
   return value;
 }
 
+Object? _orderedSkillJson(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.cast<String>().toList()..sort();
+    return {for (final key in keys) key: _orderedSkillJson(value[key])};
+  }
+  if (value is List) return value.map(_orderedSkillJson).toList();
+  return value;
+}
+
 String _text(Map<String, dynamic> json, String key, {bool allowEmpty = false}) {
   final value = json[key];
   if (value is String && (allowEmpty || value.trim().isNotEmpty)) return value;
@@ -494,6 +807,28 @@ List<String> _strings(Object? raw) {
     throw const FormatException('Invalid skill string list');
   }
   return raw.cast<String>();
+}
+
+List<String> _requiredStrings(Object? raw) {
+  if (raw == null) {
+    throw const FormatException('Expected explicit Skill path array');
+  }
+  return _strings(raw);
+}
+
+Map<String, SkillConditionalPaths> _conditionalPaths(Object? raw) {
+  if (raw == null) return {};
+  if (raw is! Map ||
+      raw.keys.any((key) => key is! String) ||
+      raw.values.any((value) => value is! Map)) {
+    throw const FormatException('Invalid conditional Skill map');
+  }
+  return {
+    for (final entry in raw.entries)
+      entry.key as String: SkillConditionalPaths.fromJson(
+        (entry.value as Map).cast<String, dynamic>(),
+      ),
+  };
 }
 
 bool _bool(Map<String, dynamic> json, String key, bool defaultValue) {

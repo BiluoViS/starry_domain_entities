@@ -8,6 +8,8 @@ Dart data models for Starry characters, worldbooks, presets, Skills, collections
 
 `AppMediaSource` distinguishes content, server references, external URLs, bundled assets and local inputs. `MediaAssetAddress` distinguishes current asset slots from immutable published revision files. Storage, execution and access checks remain with the caller.
 
+Skills carry standalone and hosted loading paths, conditional references, and binding load modes. Hosts supply trusted unlocked conditions; the same selection governs prompt text and tool-visible files.
+
 Character drafts and overview projections retain group-only greetings independently of alternate greetings.
 
 Worldbook entries preserve eligibility, scoped projection identities and budget priority. Bindings may pin a revision and content digest; hosts must reject changed content until the author explicitly selects a new revision.
