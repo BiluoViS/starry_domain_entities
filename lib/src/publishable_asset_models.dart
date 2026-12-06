@@ -321,6 +321,7 @@ class AssetPermissionSummary {
     this.canFork = false,
     this.canAcquireReadOnly = false,
     this.canAcquireEditable = false,
+    this.canAcquireDurable = false,
     this.canUseApi = false,
     this.derivativeUnavailable,
     this.apiUnavailable,
@@ -331,6 +332,9 @@ class AssetPermissionSummary {
   final bool canFork;
   final bool canAcquireReadOnly;
   final bool canAcquireEditable;
+
+  /// Whether the fixed source revision is eligible to enter durable planning.
+  final bool canAcquireDurable;
   final bool canUseApi;
   final AssetUnavailableState? derivativeUnavailable;
   final AssetUnavailableState? apiUnavailable;

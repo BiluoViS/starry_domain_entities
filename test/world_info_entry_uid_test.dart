@@ -31,12 +31,20 @@ void main() {
     test('a numeric string uid is kept as written', () {
       expect(_fromUid('0').uid, '0');
       expect(_fromUid('23').uid, '23');
+      expect(_fromUid('05').uid, '05');
+      expect(_fromUid('5.0').uid, '5.0');
     });
 
     test('a numeric JSON uid is stringified, not regenerated', () {
       // Canonical JSON written before the String migration still carries numbers.
       expect(_fromUid(0).uid, '0');
       expect(_fromUid(23).uid, '23');
+      expect(_fromUid(5.0).uid, _fromUid(5).uid);
+      expect(_fromUid(-0.0).uid, '0');
+      expect(_fromUid(5.75).uid, '5.75');
+      expect(_fromUid(-5.75).uid, '-5.75');
+      const outsideIntRange = 9223372036854775808.0;
+      expect(_fromUid(outsideIntRange).uid, outsideIntRange.toString());
     });
 
     test('a symbolic uid is kept as written', () {
