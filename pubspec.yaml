@@ -15,7 +15,7 @@ dependencies:
   starry_prompt_compiler:
     git:
       url: https://github.com/BiluoViS/starry_prompt_compiler.git
-      ref: 81e9d0903d10fecf4eeb5d5ac42b8e248b7f52c7
+      ref: 97e108f3efd6f48bb880e06902f31bff9480dc79
 
 dev_dependencies:
   lints: ^5.1.1

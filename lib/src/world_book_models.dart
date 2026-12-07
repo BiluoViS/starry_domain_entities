@@ -230,22 +230,20 @@ String newWorldInfoEntryUid() {
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
-/// Reads an entry identity from JSON, preserving whatever the author wrote.
+/// Reads a JSON entry identity without allocating a new one.
 ///
-/// Numbers are stringified so canonical JSON that still carries `"uid": 5`
-/// keeps resolving to the same entry as `"uid": "5"`. A missing or blank uid
-/// is the only case that mints a new identity.
-String _coerceEntryUid(Object? value) {
-  if (value is String) {
-    final text = value.trim();
-    if (text.isNotEmpty) return text;
-  } else if (value is num) {
-    return value is int ? value.toString() : value.toString();
-  } else if (value != null) {
-    final text = value.toString().trim();
-    if (text.isNotEmpty) return text;
+/// Whole-valued numbers such as `5` and `5.0` share an identity. Strings are
+/// not interpreted as numbers, so `"05"` and `"5.0"` remain distinct.
+String? parseWorldInfoEntryUid(Object? value) {
+  if (value is double &&
+      value.isFinite &&
+      value >= -_maxIntMagnitudeAsDouble &&
+      value < _maxIntMagnitudeAsDouble &&
+      value == value.truncateToDouble()) {
+    return value.toInt().toString();
   }
-  return newWorldInfoEntryUid();
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
 }
 
 /// Returns [extensions] without the `st_extra` key.
@@ -442,7 +440,7 @@ class WorldInfoEntryModel {
 
     return WorldInfoEntryModel(
       id: _coerceWorldInfoId(json['id']),
-      uid: _coerceEntryUid(json['uid']),
+      uid: parseWorldInfoEntryUid(json['uid']) ?? newWorldInfoEntryUid(),
       comment: json['comment'] as String? ?? '',
       content: json['content'] as String? ?? '',
       keys: (json['keys'] as List?)?.map((e) => e.toString()).toList() ?? [],
