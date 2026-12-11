@@ -1,6 +1,4 @@
 import 'package:starry_domain_entities/starry_domain_entities.dart';
-import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
-    show LoreConditionDefinition;
 import 'package:test/test.dart';
 
 /// Character-card field-contract evidence for the draft entity.

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+import 'package:starry_domain_entities/starry_domain_entities.dart'
     show CodexSkillDocument, codexParseSkill;
 
 import 'asset_cover.dart';

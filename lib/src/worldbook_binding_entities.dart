@@ -1,4 +1,4 @@
-import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+import 'package:starry_domain_entities/starry_domain_entities.dart'
     show Worldbook, worldbookContentDigest;
 
 /// How a bound worldbook is attached to its owner.

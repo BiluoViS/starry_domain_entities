@@ -41,6 +41,54 @@ class WorldBookDraft {
     );
   }
 
+  /// Reads normalized authored content with host-supplied identity and times.
+  factory WorldBookDraft.fromCanonicalJson(
+    Map<String, dynamic> json, {
+    required String id,
+    required DateTime createdAt,
+    required DateTime modifiedAt,
+  }) {
+    final entries = <WorldInfoEntryModel>[];
+    final rawEntries = json['entries'];
+    if (rawEntries != null) {
+      if (rawEntries is! List) {
+        throw const FormatException(
+          'Canonical worldbook entries must be a list.',
+        );
+      }
+      for (final raw in rawEntries) {
+        if (raw is! Map) {
+          throw const FormatException(
+            'Canonical worldbook entry must be an object.',
+          );
+        }
+        final entry = Map<String, dynamic>.from(raw);
+        if (parseWorldInfoEntryUid(entry['uid']) == null) {
+          throw const FormatException('Worldbook entry is missing uid.');
+        }
+        entries.add(WorldInfoEntryModel.fromJson(entry));
+      }
+    }
+    return WorldBookDraft(
+      id: id,
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      scanDepth: json['scan_depth'] as int? ?? defaultScanDepth,
+      tokenBudget: json['token_budget'] as int?,
+      recursiveScanning: json['recursive_scanning'] as bool? ?? false,
+      maxRecursionDepth: json['max_recursion_depth'] as int? ?? 3,
+      allowEntryCascade: json['allow_entry_cascade'] as bool? ?? true,
+      tags: List<String>.from(json['tags'] as List? ?? const []),
+      creatorNotes: json['creator_notes'] as String? ?? '',
+      extensions: Map<String, dynamic>.from(
+        json['extensions'] as Map? ?? const {},
+      ),
+      entries: entries,
+      createdAt: createdAt,
+      modifiedAt: modifiedAt,
+    );
+  }
+
   factory WorldBookDraft.fromStorageJson(Map<String, dynamic> json) {
     final entriesJson = json['entries'] as List<dynamic>? ?? const [];
     return WorldBookDraft(
