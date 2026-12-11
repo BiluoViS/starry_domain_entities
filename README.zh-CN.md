@@ -16,7 +16,8 @@ Skill 支持独立与原生宿主装载清单、条件引用和绑定装载模�
 
 ## 快速开始
 
-使用 Dart 3.9.2 或更新版本。克隆本仓库后运行 `dart pub get`。依赖固定到 `pubspec.yaml` 中记录的 Git 提交。
+使用 Dart 3.9.2 或更新版本。克隆本仓库后运行 `dart pub get`。
+本包没有运行时包依赖。
 
 将本仓库添加为 Dart 项目的 Git 依赖，固定到已发布提交后，从以下入口导入：
 
@@ -24,9 +25,11 @@ Skill 支持独立与原生宿主装载清单、条件引用和绑定装载模�
 import 'package:starry_domain_entities/starry_domain_entities.dart';
 ```
 
-本地联调时，将依赖仓库克隆到同级目录，把 [`pubspec_overrides.yaml.example`](pubspec_overrides.yaml.example) 复制为 `pubspec_overrides.yaml`，再运行 `dart pub get`。覆盖文件不会提交到 Git。
+Character、Worldbook、完整 Persona、提示词块、正则与变量资产均在本包定义。
+Dart 编译器和角色卡编解码直接依赖本包；本包不依赖引擎或格式适配。
 
-发布依赖变更时，按 compiler → entities 的顺序发布，并将 compiler 依赖的 Git ref 更新到已发布提交。
+先发布领域实体，再发布使用方。Git 分发必须固定到真实已发布提交，
+未提交的本地工作树不能作为发布引用。
 
 ## 许可证
 

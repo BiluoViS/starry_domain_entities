@@ -3,26 +3,27 @@
 Starry 的领域实体层。**纯 Dart,宿主无关**:无 Flutter、无 Riverpod、无 I/O、
 无数据库。持有 preset / resource 实体、角色与世界书草稿、资产投影和可发布资产模型。
 
-只依赖 `starry_prompt_compiler`——那里已经抽出了 Character / Worldbook 的运行时
-类型,本包不重复定义它们。
+本包是公共资产模型底层，不依赖 `starry_prompt_compiler` 或任何兄弟仓。
+Character、Worldbook、完整 Persona、提示配置、正则与变量资产在本包定义；
+编译器与编解码均直接依赖本包。
 
 ## 1. 架构边界
 
 - **只放数据形状与纯函数**。持久化、事务、ID 重映射、资产落盘都属于宿主用例,
   不进本包。
 - **不引入 I/O 与平台依赖**:`dart:io`、`dart:ui`、`package:flutter` 一律禁止
-  (当前 14 个 `.dart` 文件零命中,保持这个状态)。
-- **运行时类型从 compiler 取**,不在本包另造一份。反向依赖(compiler 依赖本包)
-  禁止,会形成环。
+  不得将宿主 API 引入公共资产模型。
+- **只有一份公共资产类型**。编译器的匹配结果、执行单元、候选和预算结果
+  不进入本包；禁用配置与 Lore 元数据不引用执行类型。
 
 ## 2. 两套世界书模型是有意为之
 
-本包的 `WorldInfoEntryModel`(`world_book_models.dart:159`)与 compiler 的
-`WorldbookEntry`(`starry_prompt_compiler/lib/src/models/worldbook_entities.dart:120`)
+本包的 `WorldInfoEntryModel`(`world_book_models.dart`)与
+`WorldbookEntry`(`lib/src/worldbook_entities.dart`)
 字段高度重合(38 vs 43 个字段,30 个同名同类型),**但不要直接合并**:
 
 - 本包那套是**编辑态**模型——服务于草稿、表单、增删改。
-- compiler 那套是**运行时**模型——服务于匹配与装配。
+- WorldbookEntry 是**规范保存资产**；编译器按它生成执行输入。
 
 差异不只是"多几个字段":有 5 处改名(`uid`↔`entryUid`、`order`↔`entryOrder` 等)、
 3 处同名异型,以及 5 个只在运行时侧存在的字段。合并会让编辑态的中间状态污染
@@ -35,21 +36,23 @@ Starry 的领域实体层。**纯 Dart,宿主无关**:无 Flutter、无 Riverpod
 `position` 在本包是 **String 规范拼写**,覆盖编译器全部 8 个 placement:
 `before_char` / `after_char` / `before_example` / `after_example` /
 `before_author_note` / `after_author_note` / `at_depth` / `outlet`。
-入站适配器 `_positionToCanonical` 负责把外部拼写统一到规范形式,
-出站 `toJson` 直接写字段(已是规范 String),保证**读入即写回**。
+`canonicalWorldInfoPosition` 是规范位置的唯一读取器；缺省为 `before_char`，
+显式值只接受八种精确拼写。别名、数字、大小写或空白变体在规范读取时拒绝，
+不静默落 `before_char`。
 
-- 入站先 `trim` + `toLowerCase`,识别与 compiler `worldInfoPositionFromString`
-  重叠的全部别名(含 `antop`/`anbottom`/`atdepth`/`emtop`/`embottom` 等)。
-- ST 数字代码 0..7 也被接受,映射到规范拼写(官方 `world_info_position` enum):
-  0=before_char, 1=after_char, 2=before_author_note, 3=after_author_note,
-  4=at_depth, 5=before_example, 6=after_example, 7=outlet。
-  来源: SillyTavern `public/scripts/world-info.js` release 分支 commit 37943ea4。
-- 未知字符串、越界 int(8+/负数)、所有 `double`(含 `2.0`)、`bool`、`List`、`Map`
-  一律抛 `InvalidWorldInfoPositionException`,不静默落 `before_char`。
-- ST 导出时所有 8 个规范位置都有数字代码;仅未知位置字符串抛 `SillyTavernExportException`。
+- ST 数字 0..7、历史别名与空白大小写归一化只在 codec 的外部文件边界执行。
+- `.starry` 规范正文直接读入，不再执行 ST 顺序或位置转换。
 - `outletName` 是一等 String 字段(默认空串),position=outlet 时由 editor 填写,
   toJson 顶层写 `outlet_name`,compiler 经 `outputPolicy.outlet` 读取。
 - 契约测试见 `test/position_round_trip_contract_test.dart`。
+
+`Worldbook.fromJson`、`WorldbookEntry.fromJson`、`Character.fromJson` 是规范
+正文读取器；宿主显式提供身份和缺省时间。它们不生成 UUID、不读取当前时间。
+存储宿主可显式提供 `entryUid`，保全历史空 `entry_uid`；
+规范文件未提供该宿主身份时，仍要求正文包含非空 `uid`。
+`worldbook_conversion.dart` 统一编辑草稿与规范资产转换，应用适配仅负责
+目录行 ID 和持久状态。数值 ID、vectorized 原始形状和 outlet 在既有
+`st_extra` 中往返，未识别的 extra 键保留；资格或投影的有效性由各自模型校验。
 
 ### 数值 `id` 与字符串 `uid` 并存是经权衡的保留
 

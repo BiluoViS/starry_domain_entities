@@ -16,7 +16,8 @@ Worldbook entries preserve eligibility, scoped projection identities and budget 
 
 ## Quick start
 
-Use Dart 3.9.2 or later. Clone this repository and run `dart pub get`. Dependencies use fixed Git commits recorded in `pubspec.yaml`.
+Use Dart 3.9.2 or later. Clone this repository and run `dart pub get`.
+This package has no runtime package dependencies.
 
 Add this package as a Git dependency pinned to a published commit in your Dart project, then import its public library:
 
@@ -24,9 +25,12 @@ Add this package as a Git dependency pinned to a published commit in your Dart p
 import 'package:starry_domain_entities/starry_domain_entities.dart';
 ```
 
-For local development, clone the dependencies alongside this repository, copy [`pubspec_overrides.yaml.example`](pubspec_overrides.yaml.example) to `pubspec_overrides.yaml`, and run `dart pub get`. The override file is ignored by Git.
+Character, worldbook, complete Persona, prompt block, regex and variable assets
+are defined here. The Dart compiler and character-card codec depend on this
+package; it does not depend on either engine or format adapter.
 
-When publishing dependency changes, publish compiler → entities in order and set the compiler dependency's Git ref to its published commit.
+Publish this package before its consumers. Git distribution must pin a real
+published commit; an uncommitted local working tree is not a release reference.
 
 ## License
 
