@@ -1,4 +1,5 @@
-import 'package:starry_prompt_compiler/starry_prompt_compiler.dart';
+import 'character_entities.dart';
+import 'lore_access.dart';
 
 import 'asset_overview_projection.dart';
 import 'publishable_asset_models.dart';

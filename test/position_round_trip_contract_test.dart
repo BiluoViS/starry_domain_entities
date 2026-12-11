@@ -39,7 +39,7 @@ void main() {
     }
   });
 
-  group('POSITIVE: compiler spelling variants map to canonical', () {
+  group('NEGATIVE: foreign spelling variants require a codec', () {
     const variants = <String, String>{
       // before_char
       'before': 'before_char',
@@ -61,12 +61,15 @@ void main() {
 
     variants.forEach((input, expected) {
       test('"$input" -> $expected', () {
-        expect(roundTrip(input), expected);
+        expect(
+          () => roundTrip(input),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
       });
     });
   });
 
-  group('POSITIVE: whitespace and case are normalized', () {
+  group('NEGATIVE: canonical spellings have exact case and whitespace', () {
     const variants = <String, String>{
       ' after_char': 'after_char',
       'after_char ': 'after_char',
@@ -81,12 +84,15 @@ void main() {
     variants.forEach((input, expected) {
       test('${input.replaceAll('\n', r'\n').replaceAll('\t', r'\t')} '
           '-> $expected', () {
-        expect(roundTrip(input), expected);
+        expect(
+          () => roundTrip(input),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
       });
     });
   });
 
-  group('POSITIVE: ST numeric codes 0..7 map to canonical (official enum)', () {
+  group('NEGATIVE: ST numeric codes require a codec', () {
     // Source: SillyTavern world_info_position enum (world-info.js release).
     const stCodes = <int, String>{
       0: 'before_char',
@@ -101,8 +107,10 @@ void main() {
 
     stCodes.forEach((input, expected) {
       test('$input -> $expected', () {
-        expect(roundTrip(input), expected);
-        expect(parsePosition(input).position, expected);
+        expect(
+          () => roundTrip(input),
+          throwsA(isA<InvalidWorldInfoPositionException>()),
+        );
       });
     });
   });

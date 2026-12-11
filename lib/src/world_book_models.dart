@@ -2,156 +2,9 @@
 // This file contains models for creating and editing world books with all fields.
 
 import 'dart:math';
-import 'package:starry_prompt_compiler/starry_prompt_compiler.dart'
+import 'world_info_position.dart';
+import 'package:starry_domain_entities/starry_domain_entities.dart'
     show LoreEligibility, PromptUnitIdentity, parseUnitIdentities;
-
-/// Position conversion utilities.
-///
-/// A world-info position is a canonical [String] spelling. This package owns
-/// one interpretation of it, shared by the inbound adapter
-/// ([_positionToCanonical]) and the outbound serializer (identity: the field
-/// is already canonical):
-///
-///   * `before_char`
-///   * `after_char`
-///   * `before_example`
-///   * `after_example`
-///   * `before_author_note`
-///   * `after_author_note`
-///   * `at_depth`
-///   * `outlet`
-///
-/// These are the full set the prompt compiler can execute (see
-/// `starry_prompt_compiler`'s `WorldInfoPosition` enum). The inbound adapter
-/// trims and lower-cases before matching, and accepts the same spelling
-/// variants as the compiler's `worldInfoPositionFromString` for every position.
-///
-/// Unknown input is rejected loudly rather than coerced. At the parse/import
-/// boundary an unrecognized position string, or a numeric code outside the
-/// ST-supported 0..7 range, throws [InvalidWorldInfoPositionException] instead
-/// of collapsing to `before_char`.
-///
-/// The accepted JSON shapes are: `null` (defaults to `before_char`), a
-/// recognized position spelling [String], or an ST numeric code `int` (0..7).
-/// A `double` (even a whole-number `2.0`), a `bool`, a `List`, a `Map`, or
-/// any other object is rejected rather than stringified into a sentinel.
-
-/// The eight canonical position spellings, in declaration order.
-///
-/// Single source of truth. The inbound adapter ([_positionToCanonical]) maps
-/// every recognized spelling variant onto one of these; [toJson] writes the
-/// field verbatim, so a value read in is a value written back.
-const List<String> kWorldInfoPositions = <String>[
-  'before_char',
-  'after_char',
-  'before_example',
-  'after_example',
-  'before_author_note',
-  'after_author_note',
-  'at_depth',
-  'outlet',
-];
-
-/// Spelling variants the inbound adapter accepts, as already-trimmed,
-/// lower-cased tokens mapped onto a canonical position spelling.
-///
-/// Includes the canonical spellings plus the aliases SillyTavern and the
-/// compiler emit. Anything absent from this table is rejected by
-/// [InvalidWorldInfoPositionException] rather than coerced.
-const Map<String, String> _positionAliases = <String, String>{
-  // before_char
-  'before': 'before_char',
-  'before_char': 'before_char',
-  'beforechardefs': 'before_char',
-  // after_char
-  'after': 'after_char',
-  'after_char': 'after_char',
-  'afterchardefs': 'after_char',
-  // before_example (emTop)
-  'before_example': 'before_example',
-  'emtop': 'before_example',
-  // after_example (emBottom)
-  'after_example': 'after_example',
-  'embottom': 'after_example',
-  // before_author_note (anTop)
-  'before_author_note': 'before_author_note',
-  'antop': 'before_author_note',
-  // after_author_note (anBottom)
-  'after_author_note': 'after_author_note',
-  'anbottom': 'after_author_note',
-  // at_depth
-  'at_depth': 'at_depth',
-  'atdepth': 'at_depth',
-  // outlet
-  'outlet': 'outlet',
-};
-
-/// ST numeric position codes mapped to canonical spelling.
-///
-/// Source: SillyTavern official `world_info_position` enum,
-/// public/scripts/world-info.js (commit 37943ea4, release branch).
-///   0=before_char, 1=after_char,
-///   2=before_author_note (ANTop), 3=after_author_note (ANBottom),
-///   4=at_depth (atDepth),
-///   5=before_example (EMTop), 6=after_example (EMBottom),
-///   7=outlet.
-const Map<int, String> _stPositionCodes = <int, String>{
-  0: 'before_char',
-  1: 'after_char',
-  2: 'before_author_note',
-  3: 'after_author_note',
-  4: 'at_depth',
-  5: 'before_example',
-  6: 'after_example',
-  7: 'outlet',
-};
-
-/// Thrown when a world-info `position` at the parse/import boundary is not a
-/// recognized position.
-final class InvalidWorldInfoPositionException implements Exception {
-  InvalidWorldInfoPositionException({required this.rawValue});
-
-  /// The unrecognized value exactly as it arrived from JSON.
-  final Object rawValue;
-
-  /// The canonical position spellings this package accepts, for diagnostics.
-  List<String> get acceptedSpellings => kWorldInfoPositions;
-
-  @override
-  String toString() =>
-      'InvalidWorldInfoPositionException: unrecognized world-info position '
-      '"$rawValue". Accepted spellings: ${acceptedSpellings.join(', ')}, '
-      'or an ST numeric code 0..7.';
-}
-
-/// Adapter: maps any recognized position input onto a canonical spelling.
-///
-/// Accepts a recognized spelling [String] (trimmed + lower-cased) or an ST
-/// numeric code [int] (0..7). An unrecognized token or out-of-range code
-/// throws [InvalidWorldInfoPositionException] rather than silently collapsing
-/// to `before_char`.
-String _positionToCanonical(Object? raw) {
-  if (raw == null) return 'before_char';
-
-  if (raw is String) {
-    final token = raw.trim().toLowerCase();
-    final canonical = _positionAliases[token];
-    if (canonical == null) {
-      throw InvalidWorldInfoPositionException(rawValue: raw);
-    }
-    return canonical;
-  }
-
-  if (raw is int) {
-    final canonical = _stPositionCodes[raw];
-    if (canonical == null) {
-      throw InvalidWorldInfoPositionException(rawValue: raw);
-    }
-    return canonical;
-  }
-
-  throw InvalidWorldInfoPositionException(rawValue: raw);
-}
 
 const Object _vectorizedNoChange = Object();
 
@@ -246,20 +99,44 @@ String? parseWorldInfoEntryUid(Object? value) {
   return text == null || text.isEmpty ? null : text;
 }
 
-/// Returns [extensions] without the `st_extra` key.
-///
-/// `st_extra` is [WorldInfoEntryModel]'s own round-trip container; the model
-/// rebuilds it from its advanced fields on serialization, so retaining the raw
-/// copy would duplicate it. All other keys are preserved verbatim.
+/// Removes fields represented by the editor and preserves opaque extra keys.
 Map<String, dynamic> _extensionsWithoutStExtra(
   Map<String, dynamic>? extensions,
 ) {
   if (extensions == null || extensions.isEmpty) {
     return const <String, dynamic>{};
   }
+  const modeled = {
+    'id',
+    'vectorized',
+    'outlet_name',
+    'selective_logic',
+    'case_sensitive',
+    'match_whole_words',
+    'constant',
+    'selective',
+    'group',
+    'group_weight',
+    'group_override',
+    'use_group',
+    'use_group_scoring',
+    'prevent_recursion',
+    'exclude_recursion',
+    'delay_until_recursion',
+    'automation_id',
+    'add_memo',
+    'scan_depth',
+  };
+  final rawExtra = _coerceJsonMap(extensions['st_extra']);
+  final extra = <String, dynamic>{
+    for (final entry
+        in rawExtra?.entries ?? const <MapEntry<String, dynamic>>[])
+      if (!modeled.contains(entry.key)) entry.key: entry.value,
+  };
   return <String, dynamic>{
     for (final entry in extensions.entries)
       if (entry.key != 'st_extra') entry.key: entry.value,
+    if (extra.isNotEmpty) 'st_extra': extra,
   };
 }
 
@@ -431,12 +308,7 @@ class WorldInfoEntryModel {
     final extensions = _coerceJsonMap(json['extensions']);
     final stExtra = _coerceJsonMap(extensions?['st_extra']);
 
-    // Position: null defaults to `before_char`; a recognized spelling String
-    // or an ST numeric code int (0..7) is mapped to its canonical form.
-    // Anything else (double, bool, List, Map, unrecognized string) is
-    // rejected loudly (see [InvalidWorldInfoPositionException]).
-    final positionRaw = json['position'];
-    final String positionValue = _positionToCanonical(positionRaw);
+    final positionValue = canonicalWorldInfoPosition(json['position']);
 
     return WorldInfoEntryModel(
       id: _coerceWorldInfoId(json['id']),
@@ -604,10 +476,10 @@ class WorldInfoEntryModel {
   int displayIndex;
   bool isFavorite;
 
-  /// Entry-level extensions other than `st_extra`.
+  /// Entry-level extensions and unmodeled `st_extra` keys.
   ///
-  /// `st_extra` is this model's own round-trip container (rebuilt by [toJson]
-  /// from the advanced fields), so it is stripped here to avoid duplicating it.
+  /// Modeled `st_extra` fields are rebuilt by [toJson] from advanced fields;
+  /// unmodeled keys remain in the container.
   /// Everything else — notably the runtime-policy sub-maps
   /// (`budgetPolicy`, `activationPolicy`, `targetingPolicy`, `outputPolicy`) and
   /// policy keys the compiler reads via
@@ -619,6 +491,7 @@ class WorldInfoEntryModel {
   Map<String, dynamic> toJson() {
     // Pack advanced fields into extensions.st_extra
     final stExtra = <String, dynamic>{
+      ...?_coerceJsonMap(extensions['st_extra']),
       if (selectiveLogic != 0) 'selective_logic': selectiveLogic,
       if (caseSensitive) 'case_sensitive': caseSensitive,
       if (matchWholeWords) 'match_whole_words': matchWholeWords,

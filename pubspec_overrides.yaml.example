@@ -1,3 +1,0 @@
-dependency_overrides:
-  starry_prompt_compiler:
-    path: ../starry_prompt_compiler
