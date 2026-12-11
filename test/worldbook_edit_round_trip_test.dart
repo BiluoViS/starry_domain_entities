@@ -100,6 +100,26 @@ void main() {
     });
   }
 
+  test('string vectorized does not add an opaque extension copy', () {
+    for (final extensions in <Map<String, dynamic>>[
+      {'vendor': 7},
+      {
+        'st_extra': {'vendor': 9, 'vectorized': false},
+      },
+      {
+        'st_extra': {'vendor': 9, 'vectorized': 'original'},
+      },
+    ]) {
+      final entry = read({
+        'entries': [
+          {'uid': 'entry', 'vectorized': 'vec', 'extensions': extensions},
+        ],
+      }).entries.single;
+      expect(entry.vectorizedValue, 'vec');
+      expect(entry.extensions, extensions);
+    }
+  });
+
   test('whole-book conversion preserves explicit zero at a nonzero index', () {
     final draft = WorldBookDraft(
       id: 'book',

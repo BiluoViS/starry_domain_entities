@@ -206,7 +206,7 @@ class WorldbookEntry {
         rawVectorized is! bool) {
       throw const FormatException('Invalid canonical vectorized value.');
     }
-    if (rawVectorized != null) {
+    if (rawVectorized is bool) {
       extra.putIfAbsent('vectorized', () => rawVectorized);
     }
     if (json['id'] is num) {
