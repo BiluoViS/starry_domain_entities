@@ -5,6 +5,7 @@
 library;
 
 export 'src/character_entities.dart';
+export 'src/turn_message.dart';
 export 'src/worldbook_entities.dart';
 export 'src/world_info_position.dart';
 export 'src/worldbook_conversion.dart';
