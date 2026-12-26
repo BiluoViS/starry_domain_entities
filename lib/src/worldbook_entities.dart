@@ -207,7 +207,7 @@ class WorldbookEntry {
       throw const FormatException('Invalid canonical vectorized value.');
     }
     if (rawVectorized is bool) {
-      extra.putIfAbsent('vectorized', () => rawVectorized);
+      extra['vectorized'] = rawVectorized;
     }
     if (json['id'] is num) {
       extra['id'] = WorldInfoEntryModel.fromJson({

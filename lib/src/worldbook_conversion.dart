@@ -72,21 +72,23 @@ WorldbookEntry canonicalWorldbookEntryFromModel({
   required String syncState,
   required int insertionOrder,
 }) {
-  final extensions = Map<String, dynamic>.from(
-    model.toJson()['extensions'] as Map? ?? const {},
-  );
+  // The authored row already has typed fields for the advanced editor values.
+  // Only the external exporter packs those values into st_extra. Persisting
+  // that export shape here would create a second, competing source of truth.
+  final extensions = Map<String, dynamic>.from(model.unmodeledExtensions);
   final extra = <String, dynamic>{
     ...?(extensions['st_extra'] as Map?)?.cast<String, dynamic>(),
+    // The durable id is a resource id, not the imported numeric legacy id.
     if (model.id != null) 'id': model.id,
-    if (model.vectorized != null) 'vectorized': model.vectorized,
-    'outlet_name': model.outletName,
+    // The typed durable vectorized column is a string. A matching bool marker
+    // alone is needed to retain a foreign JSON boolean's original type.
+    if (model.vectorized is bool) 'vectorized': model.vectorized,
   };
   final output = <String, dynamic>{
     ...?(extensions['outputPolicy'] as Map?)?.cast<String, dynamic>(),
   };
   if (model.outletName.isEmpty) {
     output.remove('outlet');
-    extra.remove('outlet_name');
   } else {
     output['outlet'] = model.outletName;
   }
@@ -96,7 +98,11 @@ WorldbookEntry canonicalWorldbookEntryFromModel({
   } else {
     extensions['outputPolicy'] = output;
   }
-  if (extra.isNotEmpty) extensions['st_extra'] = extra;
+  if (extra.isEmpty) {
+    extensions.remove('st_extra');
+  } else {
+    extensions['st_extra'] = extra;
+  }
   return WorldbookEntry(
     id: id,
     worldbookId: worldbookId,
@@ -153,6 +159,14 @@ WorldInfoEntryModel worldbookEntryModelFromAsset(WorldbookEntry entry) {
   final extra = (entry.extensions['st_extra'] as Map?)?.cast<String, dynamic>();
   final output = (entry.extensions['outputPolicy'] as Map?)
       ?.cast<String, dynamic>();
+  final legacyVectorized = extra?['vectorized'];
+  final canonicalVectorized = entry.vectorizedValue;
+  final vectorized = canonicalVectorized == null
+      ? legacyVectorized
+      : legacyVectorized is bool &&
+            legacyVectorized.toString() == canonicalVectorized
+      ? legacyVectorized
+      : canonicalVectorized;
   return WorldInfoEntryModel.fromJson({
     ...entry.toJson(),
     'id': extra?['id'],
@@ -160,8 +174,8 @@ WorldInfoEntryModel worldbookEntryModelFromAsset(WorldbookEntry entry) {
         output?['outlet'] ??
         extra?['outlet_name'] ??
         entry.extensions['outletName'],
-    'vectorized': extra?.containsKey('vectorized') == true
-        ? extra!['vectorized']
-        : entry.vectorizedValue,
+    // A historical bool type marker must agree with the canonical string.
+    // Otherwise a stale extension copy must not overwrite the current value.
+    'vectorized': vectorized,
   });
 }

@@ -488,6 +488,12 @@ class WorldInfoEntryModel {
   /// compiler.
   Map<String, dynamic> extensions;
 
+  /// Opaque editor extensions, without fields the typed model already owns.
+  /// The durable projection uses this same filter as the inbound editor reader;
+  /// external serialization still reconstructs its required advanced fields.
+  Map<String, dynamic> get unmodeledExtensions =>
+      _extensionsWithoutStExtra(extensions);
+
   Map<String, dynamic> toJson() {
     // Pack advanced fields into extensions.st_extra
     final stExtra = <String, dynamic>{

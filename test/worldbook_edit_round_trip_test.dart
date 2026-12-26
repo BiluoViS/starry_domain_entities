@@ -165,4 +165,110 @@ void main() {
     expect(cleared.extensions['outputPolicy'], {'vendor': 7});
     expect((cleared.extensions['st_extra'] as Map)['vendor'], 9);
   });
+  test('canonical content edit never packs modeled fields into opaque data', () {
+    final entry = read({
+      'entries': [
+        {
+          'uid': 'entry',
+          'group_weight': 100,
+          'extensions': <String, dynamic>{},
+        },
+      ],
+    }).entries.single;
+    final model = worldbookEntryModelFromAsset(entry);
+    expect(model.groupWeight, 100);
+    final saved = save(model.copyWith(content: 'edited'));
+    expect(saved.groupWeight, 100);
+    expect(saved.extensions, isEmpty);
+    // The external draft/export format still reconstructs the advanced fields.
+    expect((model.toJson()['extensions'] as Map)['st_extra'], {
+      'group_weight': 100,
+    });
+  });
+
+  test(
+    'canonical storage retains unmodeled data and necessary legacy types only',
+    () {
+      final model = WorldInfoEntryModel(
+        uid: 'entry',
+        id: 17,
+        groupWeight: 100,
+        constant: true,
+        addMemo: true,
+        vectorized: false,
+        outletName: 'result',
+        extensions: {
+          'st_extra': {'group_weight': 99, 'constant': false, 'vendor': 9},
+          'outputPolicy': {'vendor': 7},
+          'activationPolicy': {'delayLevel': 3},
+          'vendor': {'keep': true},
+        },
+      );
+      final stored = save(model);
+      expect(stored.groupWeight, 100);
+      expect(stored.constant, isTrue);
+      expect(stored.addMemo, isTrue);
+      expect(stored.vectorizedValue, 'false');
+      expect(stored.extensions, {
+        'st_extra': {'vendor': 9, 'id': 17, 'vectorized': false},
+        'outputPolicy': {'vendor': 7, 'outlet': 'result'},
+        'activationPolicy': {'delayLevel': 3},
+        'vendor': {'keep': true},
+      });
+      final reread = worldbookEntryModelFromAsset(
+        read({
+          'entries': [stored.toJson()],
+        }).entries.single,
+      );
+      expect(reread.id, 17);
+      expect(reread.vectorized, isFalse);
+      expect(reread.outletName, 'result');
+      expect((reread.toJson()['extensions'] as Map)['st_extra'], {
+        'vendor': 9,
+        'group_weight': 100,
+        'constant': true,
+        'add_memo': true,
+      });
+      expect(reread.toJson()['vectorized'], isFalse);
+      final cleared = save(reread.copyWith(outletName: '', vectorized: 'vec'));
+      expect(cleared.extensions, {
+        'st_extra': {'vendor': 9, 'id': 17},
+        'outputPolicy': {'vendor': 7},
+        'activationPolicy': {'delayLevel': 3},
+        'vendor': {'keep': true},
+      });
+      expect(worldbookEntryModelFromAsset(cleared).vectorized, 'vec');
+    },
+  );
+
+  test('canonical vectorized wins over a conflicting legacy copy', () {
+    final entry = read({
+      'entries': [
+        {
+          'uid': 'entry',
+          'vectorized': 'current-string',
+          'extensions': {
+            'st_extra': {'vectorized': false, 'vendor': 7},
+          },
+        },
+      ],
+    }).entries.single;
+    final model = worldbookEntryModelFromAsset(entry);
+    expect(model.vectorized, 'current-string');
+    expect(save(model).extensions, {
+      'st_extra': {'vendor': 7},
+    });
+    final incomingBool = read({
+      'entries': [
+        {
+          'uid': 'entry',
+          'vectorized': false,
+          'extensions': {
+            'st_extra': {'vectorized': true, 'vendor': 7},
+          },
+        },
+      ],
+    }).entries.single;
+    expect(worldbookEntryModelFromAsset(incomingBool).vectorized, isFalse);
+  });
 }
