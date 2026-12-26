@@ -217,5 +217,95 @@ void main() {
 
       expect(draft.media.coverAsBackground, isFalse);
     });
+
+    test(
+      'no media invents no extension; clearing known slots keeps vendor data',
+      () {
+        final opaque = {
+          'vendor': {'keep': true},
+        };
+        final empty = _draft().copyWith(extensions: opaque);
+        expect(
+          empty.withMedia(const WorldbookOverviewMedia()).extensions,
+          opaque,
+        );
+        final legacy = empty.copyWith(
+          extensions: {
+            ...opaque,
+            '__overviewMedia': {'cover': 'legacy', 'background': 'legacy'},
+          },
+        );
+        expect(
+          legacy.withMedia(const WorldbookOverviewMedia()).extensions,
+          opaque,
+        );
+
+        final authored = empty.copyWith(
+          extensions: {
+            ...opaque,
+            WorldBookDraft.mediaExtensionKey: {
+              'cover': 'cover-old',
+              'avatar': null,
+              'cover_as_background': false,
+              'vendor_media': {'keep': 9},
+            },
+          },
+        );
+        // A purely textual edit does not change an existing canonical map.
+        expect(
+          authored.withMedia(authored.media).extensions,
+          authored.extensions,
+        );
+        final changed = authored.withMedia(
+          const WorldbookOverviewMedia(coverUrl: 'new-cover'),
+        );
+        expect(changed.extensions, {
+          ...opaque,
+          WorldBookDraft.mediaExtensionKey: {
+            'cover': 'new-cover',
+            'vendor_media': {'keep': 9},
+          },
+        });
+        expect(changed.withMedia(const WorldbookOverviewMedia()).extensions, {
+          ...opaque,
+          WorldBookDraft.mediaExtensionKey: {
+            'vendor_media': {'keep': 9},
+          },
+        });
+      },
+    );
+
+    test('explicit false blocks the legacy cover-as-background inference', () {
+      final draft = _draft().withMedia(
+        const WorldbookOverviewMedia(
+          coverUrl: 'same',
+          backgroundUrl: 'same',
+          coverAsBackground: false,
+        ),
+      );
+      expect(draft.media.coverAsBackground, isFalse);
+      expect(draft.extensions[WorldBookDraft.mediaExtensionKey], {
+        'cover': 'same',
+        'background': 'same',
+        'cover_as_background': false,
+      });
+    });
+
+    test('malformed owned media is never silently discarded', () {
+      final draft = _draft().copyWith(
+        extensions: {
+          WorldBookDraft.mediaExtensionKey: 'opaque malformed',
+          'vendor': 7,
+        },
+      );
+      expect(
+        () => draft.withMedia(const WorldbookOverviewMedia()),
+        throwsFormatException,
+      );
+      expect(draft.extensions, {
+        WorldBookDraft.mediaExtensionKey: 'opaque malformed',
+        'vendor': 7,
+      });
+    });
   });
 }

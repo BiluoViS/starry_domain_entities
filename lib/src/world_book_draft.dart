@@ -222,20 +222,69 @@ class WorldBookDraft {
     );
   }
 
-  WorldBookDraft withMedia(WorldbookOverviewMedia media) => copyWith(
-    extensions: <String, dynamic>{
-      for (final entry in extensions.entries)
-        if (entry.key != _overviewMediaKey) entry.key: entry.value,
-      mediaExtensionKey: <String, dynamic>{
-        'cover': media.coverUrl,
-        'avatar': media.avatarUrl,
-        'illustration': media.illustrationUrl,
-        'background': media.backgroundUrl,
-        'cover_character_id': media.coverCharacterId,
+  /// Replace only the owned media slots. An empty media value must not create
+  /// an extension (and clearing must remove the old projection alias as well).
+  /// Non-media data, including opaque keys in the canonical media map, remains
+  /// part of the authored record.
+  WorldBookDraft withMedia(WorldbookOverviewMedia media) {
+    final raw = extensions[mediaExtensionKey];
+    if (raw != null && raw is! Map) {
+      throw const FormatException('Invalid worldbook media extension.');
+    }
+    final prior = raw is Map ? Map<String, dynamic>.from(raw) : null;
+    final updated = Map<String, dynamic>.from(extensions)
+      ..remove(_overviewMediaKey);
+
+    String? present(String? value) =>
+        value == null || value.trim().isEmpty ? null : value;
+    final cover = present(media.coverUrl);
+    final avatar = present(media.avatarUrl);
+    final illustration = present(media.illustrationUrl);
+    final background = present(media.backgroundUrl);
+    final character = present(media.coverCharacterId);
+    final owned = <String, dynamic>{
+      if (cover != null) 'cover': cover,
+      if (avatar != null) 'avatar': avatar,
+      if (illustration != null) 'illustration': illustration,
+      if (background != null) 'background': background,
+      if (character != null) 'cover_character_id': character,
+      // A false flag is meaningful when a legacy reader would otherwise infer
+      // true from matching cover and background references.
+      if (media.coverAsBackground || (cover != null && cover == background))
         'cover_as_background': media.coverAsBackground,
-      },
-    },
-  );
+    };
+
+    if (prior != null && owned.isNotEmpty) {
+      final current = this.media;
+      if (current.coverUrl == cover &&
+          current.avatarUrl == avatar &&
+          current.illustrationUrl == illustration &&
+          current.backgroundUrl == background &&
+          current.coverCharacterId == character &&
+          current.coverAsBackground == media.coverAsBackground) {
+        // Text-only edits and repeated preparation leave an existing valid
+        // media representation byte-for-field unchanged.
+        return copyWith(extensions: updated);
+      }
+    }
+
+    const ownedKeys = {
+      'cover',
+      'avatar',
+      'illustration',
+      'background',
+      'cover_character_id',
+      'cover_as_background',
+    };
+    final canonical = <String, dynamic>{
+      for (final entry in prior?.entries ?? const <MapEntry<String, dynamic>>[])
+        if (!ownedKeys.contains(entry.key)) entry.key: entry.value,
+      ...owned,
+    };
+    updated.remove(mediaExtensionKey);
+    if (canonical.isNotEmpty) updated[mediaExtensionKey] = canonical;
+    return copyWith(extensions: updated);
+  }
 
   static WorldInfoEntryModel _entryFromProjection(
     WorldbookOverviewEntry source,

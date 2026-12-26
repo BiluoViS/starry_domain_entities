@@ -23,7 +23,7 @@ Worldbook canonicalWorldbookFromDraft(
   allowEntryCascade: draft.allowEntryCascade,
   tags: List<String>.from(draft.tags),
   creatorNotes: draft.creatorNotes,
-  extensions: Map<String, dynamic>.from(draft.extensions),
+  extensions: draft.withMedia(draft.media).extensions,
   isSystem: false,
   visibilityScope: 'private',
   createdAt: draft.createdAt,
