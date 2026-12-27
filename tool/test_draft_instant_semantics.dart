@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:starry_domain_entities/starry_domain_entities.dart';
 
 void check(bool ok, String message) {
@@ -109,7 +110,7 @@ void main() {
   final tests = cases();
   for (final entry in tests.entries) {
     entry.value();
-    print('PASS: ${entry.key}');
+    stdout.writeln('PASS: ${entry.key}');
   }
-  print('${tests.length}/${tests.length} passed');
+  stdout.writeln('${tests.length}/${tests.length} passed');
 }

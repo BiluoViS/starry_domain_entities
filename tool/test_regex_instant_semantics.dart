@@ -1,5 +1,6 @@
-import '../lib/src/regex_profile.dart';
-import '../lib/src/regex_script.dart';
+import 'dart:io';
+import 'package:starry_domain_entities/src/regex_profile.dart';
+import 'package:starry_domain_entities/src/regex_script.dart';
 
 void check(bool value, String reason) {
   if (!value) throw StateError(reason);
@@ -107,7 +108,7 @@ void main() {
   for (final entry in tests.entries) {
     entry.value();
   }
-  print(
+  stdout.writeln(
     'Regex persisted/working-copy instants: ${tests.length}/${tests.length}',
   );
 }
