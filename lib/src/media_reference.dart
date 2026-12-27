@@ -1,4 +1,5 @@
 import 'media_asset_address.dart';
+import 'media_occurrence_projection.dart';
 
 /// Typed media reference shared by presentation, editing and Dart hosts.
 ///
@@ -87,6 +88,11 @@ sealed class AppMediaSource {
     if (value.isEmpty) return null;
 
     final lower = value.toLowerCase();
+
+    final canonicalAssetId = parseCanonicalAssetUri(value);
+    if (canonicalAssetId != null) {
+      return AppMediaAssetRefSource('asset://$canonicalAssetId');
+    }
 
     const profilePrefix = 'profile-media:';
     if (lower.startsWith(profilePrefix)) {

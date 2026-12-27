@@ -36,3 +36,4 @@ export 'src/character_draft.dart';
 export 'src/world_book_draft.dart';
 export 'src/media_reference.dart';
 export 'src/media_asset_address.dart';
+export 'src/media_occurrence_projection.dart';
