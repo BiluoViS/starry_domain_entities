@@ -98,13 +98,57 @@ String validateSkillPath(String path) {
   return path;
 }
 
+/// Unified M0 v3.3 Skill text limits across all 6 Starry repositories.
+const int kMaxSkillTextEntries = 512;
+const int kMaxSkillSingleEntryBytes = 256 * 1024;
+const int kMaxSkillTotalTextBytes = 4 * 1024 * 1024;
+
+const Set<String> _allowedSkillTextApplicationTypes = {
+  'application/json',
+  'application/yaml',
+  'application/x-yaml',
+  'application/toml',
+  'application/xml',
+  'application/javascript',
+  'application/typescript',
+  'application/sql',
+  'application/graphql',
+  'application/x-sh',
+  'application/x-python-code',
+};
+
+/// Returns true iff [mediaType] is an allowed UTF-8 text media type for Skill
+/// files. Binary MIME types (images, audio, archives, octet-stream) are
+/// rejected; binary assets must be referenced via `asset://<uuid>`.
+bool isAllowedSkillTextMediaType(String mediaType) {
+  final base = mediaType.split(';').first.trim().toLowerCase();
+  if (base.isEmpty) return false;
+  if (base.startsWith('text/')) return true;
+  if (_allowedSkillTextApplicationTypes.contains(base)) return true;
+  return base.endsWith('+json') ||
+      base.endsWith('+xml') ||
+      base.endsWith('+yaml');
+}
+
+/// Validates UTF-8 text payload for a Skill entry (no NUL bytes, <= 256 KiB).
+int validateSkillTextContent(String text) {
+  if (text.contains('\x00')) {
+    throw const FormatException('Skill text content must not contain NUL bytes');
+  }
+  final byteLen = utf8.encode(text).length;
+  if (byteLen > kMaxSkillSingleEntryBytes) {
+    throw const FormatException('Skill text entry exceeds 256 KiB limit');
+  }
+  return byteLen;
+}
+
 /// File content owned by a skill. Bytes are copied and cannot be mutated by a
 /// caller after an import plan or runtime snapshot has been formed.
 class SkillFile {
   SkillFile({
     required String path,
     required Uint8List bytes,
-    this.mediaType = 'application/octet-stream',
+    this.mediaType = 'text/markdown',
   }) : path = validateSkillPath(path),
        bytes = Uint8List.fromList(bytes).asUnmodifiableView();
 
@@ -114,11 +158,24 @@ class SkillFile {
     mediaType: 'text/markdown',
   );
 
-  factory SkillFile.fromJson(Map<String, dynamic> json) => SkillFile(
-    path: _text(json, 'path'),
-    bytes: base64Decode(_text(json, 'content', allowEmpty: true)),
-    mediaType: _text(json, 'media_type'),
-  );
+  factory SkillFile.fromJson(Map<String, dynamic> json) {
+    final path = _text(json, 'path');
+    final mediaType = _text(json, 'media_type');
+    if (json.containsKey('content_text')) {
+      final text = _text(json, 'content_text', allowEmpty: true);
+      validateSkillTextContent(text);
+      return SkillFile(
+        path: path,
+        bytes: Uint8List.fromList(utf8.encode(text)),
+        mediaType: mediaType,
+      );
+    }
+    return SkillFile(
+      path: path,
+      bytes: base64Decode(_text(json, 'content', allowEmpty: true)),
+      mediaType: mediaType,
+    );
+  }
 
   final String path;
   final Uint8List bytes;
