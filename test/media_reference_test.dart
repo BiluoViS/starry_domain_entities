@@ -2,12 +2,12 @@ import 'package:starry_domain_entities/starry_domain_entities.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const asset = '12345678-1234-1234-1234-123456789abc';
-  const revision = '22345678-1234-1234-1234-123456789abc';
-  const file = '32345678-1234-1234-1234-123456789abc';
-  const current = '/api/v1/starry/assets/$asset/cover';
+  const asset = '12345678-1234-4234-8234-123456789abc';
+  const revision = '22345678-1234-4234-8234-123456789abc';
+  const file = '32345678-1234-4234-8234-123456789abc';
+  const current = '/api/v1/starry/assets/$asset/media/main';
   const published =
-      '/api/v1/assets/character/owner/resource/revisions/$revision/files/$file/redirect';
+      '/api/v1/assets/character/owner/resource/revisions/$revision/files/$file/media/main';
 
   test(
     'current slots and immutable published files carry different identities',
@@ -15,7 +15,7 @@ void main() {
       final cover = AppMediaSource.parse(current) as AppMediaAssetRefSource;
       expect(
         cover.address,
-        const CurrentAssetMediaAddress(assetId: asset, slot: 'cover'),
+        const CurrentAssetMediaAddress(assetId: asset, slot: 'media/main'),
       );
       final media = AppMediaSource.parse(published) as AppMediaAssetRefSource;
       expect(
@@ -30,7 +30,7 @@ void main() {
       );
       expect(
         MediaAssetAddress.tryParse('$published?signature=rotated'),
-        media.address,
+        isNull,
       );
       expect(
         MediaAssetAddress.tryParse(
@@ -45,6 +45,29 @@ void main() {
       expect(
         MediaAssetAddress.tryParse(published.replaceFirst(file, asset)),
         isNot(media.address),
+      );
+    },
+  );
+
+  test(
+    'retired owner selectors are not valid identities, and raw actions are exact',
+    () {
+      for (final path in [
+        '/api/v1/starry/assets/$asset/cover',
+        '/api/v1/starry/assets/$asset/redirect',
+        '/api/v1/starry/assets/$asset/profile-image',
+        '/api/v1/starry/assets/$asset/download?x=1',
+        '/api/v1/starry/assets/invalid/download',
+      ]) {
+        expect(MediaAssetAddress.tryParse(path), isNull, reason: path);
+      }
+      expect(
+        MediaAssetAddress.tryParse('/api/v1/starry/assets/$asset/download'),
+        const CurrentAssetMediaAddress(assetId: asset, slot: 'download'),
+      );
+      expect(
+        MediaAssetAddress.tryParse('/api/v1/starry/assets/$asset/original'),
+        const CurrentAssetMediaAddress(assetId: asset, slot: 'original'),
       );
     },
   );

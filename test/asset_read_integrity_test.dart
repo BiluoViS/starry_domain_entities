@@ -98,6 +98,7 @@ void main() {
       final edited = WorldBookDraft.fromProjection(
         projection,
         'worldbook',
+        workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
       ).copyWith(name: 'After');
       final restored = WorldBookDraft.fromStorageJson(edited.toStorageJson());
       expect(restored.toCanonicalJson(), {...source, 'name': 'After'});
@@ -111,6 +112,7 @@ void main() {
         () => WorldBookDraft.fromProjection(
           WorldBookDraft.overviewFromContent({'name': 'Summary'}),
           'worldbook',
+          workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
         ),
         throwsStateError,
       );
@@ -181,6 +183,7 @@ void main() {
       final edited = CharacterDraft.fromProjection(
         projection,
         'id',
+        workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
       ).copyWith(name: 'After');
       final restored = CharacterDraft.fromStorageJson(edited.toStorageJson());
       expect(restored.depthPrompt!.toJson(), original.depthPrompt!.toJson());
@@ -194,7 +197,11 @@ void main() {
         advanced: projection.advanced,
       );
       expect(
-        () => CharacterDraft.fromProjection(partial, 'id'),
+        () => CharacterDraft.fromProjection(
+          partial,
+          'id',
+          workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
+        ),
         throwsStateError,
       );
     },

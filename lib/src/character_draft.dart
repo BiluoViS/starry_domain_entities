@@ -2,6 +2,7 @@ import 'character_entities.dart';
 import 'lore_access.dart';
 
 import 'asset_overview_projection.dart';
+import 'instant_storage.dart';
 import 'publishable_asset_models.dart';
 
 class DraftField<T> {
@@ -120,12 +121,12 @@ class CharacterDraft {
       avatarPath: json['avatarPath']?.toString(),
       live2dZipPath: json['live2dZipPath']?.toString(),
       live2dModelJsonPath: json['live2dModelJsonPath']?.toString(),
-      createdAt: DateTime.parse(json['createdAt'].toString()),
-      modifiedAt: DateTime.parse(json['modifiedAt'].toString()),
+      createdAt: requiredInstantFromStorage(json['createdAt'], 'createdAt'),
+      modifiedAt: requiredInstantFromStorage(json['modifiedAt'], 'modifiedAt'),
       lastRevisionId: json['lastRevisionId']?.toString(),
       deletedAt: json['deletedAt'] == null
           ? null
-          : DateTime.parse(json['deletedAt'].toString()),
+          : requiredInstantFromStorage(json['deletedAt'], 'deletedAt'),
     );
   }
 
@@ -134,12 +135,14 @@ class CharacterDraft {
   ///
   /// Media sources retain their remote URLs until the host imports their bytes
   /// into its content store. Editing text must not clear existing images.
+  /// The caller supplies the local working-copy creation instant.
+  /// This does not assert the original author or publication time.
   factory CharacterDraft.fromProjection(
     CharacterAssetOverviewProjection projection,
     String assetId, {
-    DateTime? now,
+    required DateTime workingCopyCreatedAt,
   }) {
-    final timestamp = now ?? DateTime.now();
+    final timestamp = workingCopyCreatedAt.toUtc();
     if (!projection.isComplete) {
       throw StateError(
         'A complete character snapshot is required for editing.',

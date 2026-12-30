@@ -3,7 +3,7 @@
 
 import 'dart:math';
 import 'world_info_position.dart';
-import 'package:starry_domain_entities/starry_domain_entities.dart'
+import 'lore_access.dart'
     show LoreEligibility, PromptUnitIdentity, parseUnitIdentities;
 
 const Object _vectorizedNoChange = Object();

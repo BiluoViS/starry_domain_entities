@@ -1,9 +1,6 @@
-import 'package:starry_domain_entities/starry_domain_entities.dart'
-    show
-        CharacterDepthPrompt,
-        LoreConditionDefinition,
-        LoreEligibility,
-        PromptUnitIdentity;
+import 'character_entities.dart' show CharacterDepthPrompt;
+import 'lore_access.dart'
+    show LoreConditionDefinition, LoreEligibility, PromptUnitIdentity;
 
 import 'skill_entities.dart';
 

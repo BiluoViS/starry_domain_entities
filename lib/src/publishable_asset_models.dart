@@ -319,8 +319,6 @@ class AssetPermissionSummary {
     required this.derivativeLabel,
     required this.apiLabel,
     this.canFork = false,
-    this.canAcquireReadOnly = false,
-    this.canAcquireEditable = false,
     this.canAcquireDurable = false,
     this.canUseApi = false,
     this.derivativeUnavailable,
@@ -330,8 +328,6 @@ class AssetPermissionSummary {
   final String derivativeLabel;
   final String apiLabel;
   final bool canFork;
-  final bool canAcquireReadOnly;
-  final bool canAcquireEditable;
 
   /// Whether the fixed source revision is eligible to enter durable planning.
   final bool canAcquireDurable;

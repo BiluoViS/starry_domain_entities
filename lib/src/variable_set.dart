@@ -1,9 +1,5 @@
-﻿// Package-internal model: variable set (macro-side variable resolution).
-//
-// Provenance: verbatim copy of
-//   lib/features/prompt_lab/data/models/variable_set.dart
-// Zero external imports; no rewrite required. Byte-identical class /
-// enum / field names.
+﻿// Public domain model for authored variable sets and their macro-side resolution.
+// Host storage and execution remain outside this dependency-free package.
 /// Authored variable entry stored independently from its set metadata.
 class VariableEntryResource {
   const VariableEntryResource({

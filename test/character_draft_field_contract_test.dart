@@ -73,6 +73,7 @@ void main() {
       CharacterDraft.fromProjection(
         restored.toOverviewProjection(),
         restored.id,
+        workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
       ).copyWith(name: 'Updated').groupOnlyGreetings,
       ['Hello everyone.'],
     );
@@ -88,6 +89,7 @@ void main() {
     final restored = CharacterDraft.fromProjection(
       draft.toOverviewProjection(),
       draft.id,
+      workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
     ).copyWith(name: 'Updated');
     expect(
       restored.loreConditions.map((id, value) => MapEntry(id, value.toJson())),

@@ -82,12 +82,8 @@ class RegexProfileResource {
         ),
       ),
       isDefault: json['isDefault'] == true,
-      createdAt:
-          DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
-          DateTime.now(),
-      updatedAt:
-          DateTime.tryParse((json['updatedAt'] ?? '').toString()) ??
-          DateTime.now(),
+      createdAt: requiredInstantFromStorage(json['createdAt'], 'createdAt'),
+      updatedAt: requiredInstantFromStorage(json['updatedAt'], 'updatedAt'),
     );
   }
 

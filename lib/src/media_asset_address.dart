@@ -11,18 +11,21 @@ sealed class MediaAssetAddress {
         uri.hasScheme ||
         uri.hasAuthority ||
         !route.startsWith('/') ||
-        route.contains('\\')) {
+        uri.hasQuery ||
+        uri.hasFragment ||
+        route.contains('\\') ||
+        uri.path != route) {
       return null;
     }
-    final current = _current.firstMatch(uri.path);
-    if (current != null) {
+    final current = _current.firstMatch(route);
+    if (current != null && current.end == route.length) {
       return CurrentAssetMediaAddress(
         assetId: current.group(1)!,
         slot: current.group(2)!,
       );
     }
-    final revision = _revision.firstMatch(uri.path);
-    if (revision != null) {
+    final revision = _revision.firstMatch(route);
+    if (revision != null && revision.end == route.length) {
       return RevisionFileMediaAddress(
         resourceType: revision.group(1)!,
         ownerId: revision.group(2)!,
@@ -34,12 +37,14 @@ sealed class MediaAssetAddress {
     return null;
   }
 
+  static const _uuid =
+      r'[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
   static final _current = RegExp(
-    r'^/api/v1/starry/assets/([0-9a-f-]{36})/(cover|redirect|profile-image)$',
+    '^/api/v1/starry/assets/($_uuid)/(media/main|original|download)\$',
   );
   static final _revision = RegExp(
-    r'^/api/v1/assets/(character|worldbook|skill|collection)/([^/]+)/([^/]+)'
-    r'/revisions/([0-9a-f-]{36})/files/([0-9a-f-]{36})/redirect$',
+    r'^/api/v1/assets/(character|worldbook|skill|collection)/([A-Za-z0-9_-]{1,80})/([A-Za-z0-9_-]{1,128})'
+    '/revisions/($_uuid)/files/($_uuid)/(?:media/main|original)\$',
   );
 }
 

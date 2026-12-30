@@ -31,6 +31,7 @@ void main() {
     final restored = WorldBookDraft.fromProjection(
       draft.toOverviewProjection(),
       draft.id,
+      workingCopyCreatedAt: DateTime.utc(2026, 1, 1),
     ).copyWith(name: 'Updated');
     expect(restored.entries.single.budgetPriority, 80);
     expect(

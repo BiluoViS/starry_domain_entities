@@ -26,7 +26,7 @@ import 'package:starry_domain_entities/starry_domain_entities.dart';
 ```
 
 Character, worldbook, complete Persona, prompt block, regex and variable assets
-are defined here. The Dart compiler and character-card codec depend on this
+are defined here. The Dart host and character-card codec depend on this
 package; it does not depend on either engine or format adapter.
 
 Publish this package before its consumers. Git distribution must pin a real

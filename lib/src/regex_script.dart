@@ -71,7 +71,7 @@ class RegexScript {
     this.chatId,
   });
 
-  /// Create from JSON map
+  /// Read an existing working resource. Both persisted instants are required.
   factory RegexScript.fromJson(Map<String, dynamic> json) {
     return RegexScript(
       id: json['id'] as String,
@@ -111,13 +111,25 @@ class RegexScript {
       order: json['order'] as int? ?? 0,
       characterId: json['characterId'] as String?,
       chatId: json['chatId'] as String?,
-      createdAt: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'] as String)
-          : DateTime.now(),
-      updatedAt: json['updatedAt'] != null
-          ? DateTime.parse(json['updatedAt'] as String)
-          : DateTime.now(),
+      createdAt: requiredInstantFromStorage(json['createdAt'], 'createdAt'),
+      updatedAt: requiredInstantFromStorage(json['updatedAt'], 'updatedAt'),
     );
+  }
+
+  /// Creates the content of a new local working copy from an external file.
+  /// The caller supplies the real creation instant and re-identifies the copy
+  /// when committing it. Any external author's timestamps are not the local
+  /// working-copy creation/update facts and cannot replace them.
+  factory RegexScript.fromExternalImport(
+    Map<String, dynamic> json, {
+    required DateTime workingCopyCreatedAt,
+  }) {
+    final instant = instantToStorageString(workingCopyCreatedAt);
+    return RegexScript.fromJson({
+      ...json,
+      'createdAt': instant,
+      'updatedAt': instant,
+    });
   }
 
   /// Unique identifier
@@ -174,10 +186,10 @@ class RegexScript {
   /// Associated chat ID (for chat-scoped scripts)
   final String? chatId;
 
-  /// Creation timestamp
+  /// Actual working-resource creation timestamp (not an external author date).
   final DateTime createdAt;
 
-  /// Last modified timestamp
+  /// Actual working-resource modification timestamp.
   final DateTime updatedAt;
 
   /// Create a copy with updated fields

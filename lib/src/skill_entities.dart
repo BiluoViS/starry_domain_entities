@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:starry_domain_entities/starry_domain_entities.dart'
-    show CodexSkillDocument, codexParseSkill;
+import 'skill_document.dart' show CodexSkillDocument, codexParseSkill;
 
 import 'asset_cover.dart';
 import 'character_draft.dart' show DraftField;

@@ -1,22 +1,27 @@
 # Starry Domain Entities
 
-Pure Dart package holding shared domain models for the Starry product family.
+Pure Dart shared domain entity package with no Flutter, runtime package
+dependencies, service access, I/O or database ownership.
 
 ## Boundary
 
-- Owns character drafts, worldbook entry models and publishable asset descriptors.
-- Consumed by the Flutter host application, the prompt compiler and the character card codec.
-- Editing-time models here are deliberately distinct from the compiler runtime models.
+- Owns editing-time character, worldbook, Persona, preset, Skill, collection,
+  regex, variable, media reference and publishable-asset models.
+- Consumed by the Flutter host and Dart character card codec and other
+  authorized Dart adapters. The Rust compiler owns its runtime input and
+  output types; the host/adapters translate the domain models at that boundary.
+- The public entrypoint is `lib/starry_domain_entities.dart`. Editing-time
+  entities are not the compiler execution contract.
 
-## Conventions
+## Conventions and verification
 
-- JSON round-trip behaviour is contract-relevant: changes need explicit test coverage.
-- Tests: `dart test` (39 cases as of 2026-09-19) must stay green; `dart analyze` must be clean.
+Preserve documented JSON round trips, stable resource identifiers, explicit
+persisted time semantics, and worldbook eligibility, placement and revision
+binding. Reading a supported external format is not a reason to retain a
+second internal storage authority. Public exports are not removable merely
+because a single consumer has no current references.
 
-## Known governance context (2026-09-19)
-
-- Timestamp helpers carry two semantics: 6 occurrences in this package use local time.
-- Worldbook entries keep both a numeric `id` and a string `uid`; the numeric one is mostly null
-  under the current UUID production chain yet still participates in JSON round-trips.
-- `position` parsing exists in four non-equivalent variants: a real run shows `7` mapping to
-  `before_char` then to `0`, and every integer >= 4 as well as negatives collapse to `0`.
+Run `dart test` and `dart analyze` against the current declared SDK and
+dependencies. Verify affected consumers when an entity contract changes.
+Historical defect/usage/test counts are evidence, not a standing specification.
+The current specifications and package manifest govern development.

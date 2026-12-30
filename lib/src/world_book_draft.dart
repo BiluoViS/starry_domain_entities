@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'asset_overview_projection.dart';
+import 'instant_storage.dart';
 import 'publishable_asset_models.dart';
 import 'character_draft.dart' show DraftField;
 import 'world_book_models.dart';
@@ -119,12 +120,12 @@ class WorldBookDraft {
             ),
           )
           .toList(),
-      createdAt: DateTime.parse(json['createdAt'].toString()),
-      modifiedAt: DateTime.parse(json['modifiedAt'].toString()),
+      createdAt: requiredInstantFromStorage(json['createdAt'], 'createdAt'),
+      modifiedAt: requiredInstantFromStorage(json['modifiedAt'], 'modifiedAt'),
       lastRevisionId: json['lastRevisionId']?.toString(),
       deletedAt: json['deletedAt'] == null
           ? null
-          : DateTime.parse(json['deletedAt'].toString()),
+          : requiredInstantFromStorage(json['deletedAt'], 'deletedAt'),
     );
   }
 
@@ -140,17 +141,19 @@ class WorldBookDraft {
   /// not natively field) still rides along in [extensions] and survives
   /// drift/storage JSON, but is stripped from [toCanonicalJson] so it never
   /// leaks onto the wire.
+  /// The caller supplies the local working-copy creation instant.
+  /// This does not assert the original author or publication time.
   factory WorldBookDraft.fromProjection(
     WorldbookAssetOverviewProjection projection,
     String assetId, {
-    DateTime? now,
+    required DateTime workingCopyCreatedAt,
   }) {
     if (!projection.isComplete) {
       throw StateError(
         'A complete worldbook snapshot is required for editing.',
       );
     }
-    final timestamp = now ?? DateTime.now();
+    final timestamp = workingCopyCreatedAt.toUtc();
 
     final entries = <WorldInfoEntryModel>[
       for (final source in projection.entries) _entryFromProjection(source),
